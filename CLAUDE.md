@@ -48,6 +48,11 @@ All code, comments, docs and commit messages are in English.
 - **App status** (`meta.app`) is stored on the app folder node (the folder is the app); `info` on `app.json` shows it too.
 - **mkdir** of an existing folder succeeds with `created: false`.
 - **Public links** cover the whole subtree of the linked node (deeper ACLs do not restrict them).
+- **Jobs** compute `run_after` with the database clock (`now()`), never the app clock: Docker's VM clock can lag, and claims compare with `now()`.
+- **Scanned PDF pages**: a page goes to the vision model only if it draws an image and has under 25 non-space characters. Without an API key such pages are counted in `meta.extract.skippedOcr` and the text is marked incomplete.
+- **Search** first requires all words; with too few hits it falls back to any word (ranked at half weight), then name/purpose matches. Content hits that also match by name rank higher.
+- **Uploads** accept PDFs, PNG/JPEG/WebP/GIF and known text extensions, checked by content sniffing; an upload to an existing path is a new version. Office files are rejected for now.
+- **Spend**: `GET /api/usage` shows model calls whose `ref` (file path) is under your own root.
 - **QuickJS**: the asyncify build is used, but host functions return QuickJS promises (deferred) instead of asyncified calls, because asyncified calls cannot resume inside pending jobs (after an `await`).
 
 ## Running

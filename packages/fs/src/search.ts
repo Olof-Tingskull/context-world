@@ -69,32 +69,55 @@ export async function search(
   const prefixes = await scopePrefixes(db, actor, under);
   const kindSql = opts.kind ? sql`and n.file_kind = ${opts.kind}` : sql``;
   const scope = scopeSql(prefixes, under);
-  const res = await db.execute(sql`
-    with q as (select (websearch_to_tsquery('cw_sv', ${q}) || websearch_to_tsquery('cw_en', ${q})) as tsq)
-    select n.path, n.file_kind, fv.version, fv.purpose,
-           ts_rank_cd(to_tsvector('cw_sv', coalesce(fv.text, '')) || to_tsvector('cw_en', coalesce(fv.text, '')), q.tsq) as rank,
-           ts_headline('cw_sv', fv.text, q.tsq, 'StartSel=«,StopSel=»,MaxWords=30,MinWords=12,MaxFragments=2,FragmentDelimiter= … ') as snippet
-      from file_versions fv
-      join nodes n on n.id = fv.node_id
-      cross join q
-     where fv.is_current and n.deleted_at is null
-       and (to_tsvector('cw_sv', coalesce(fv.text, '')) || to_tsvector('cw_en', coalesce(fv.text, ''))) @@ q.tsq
-       and ${scope} ${kindSql}
-     order by rank desc
-     limit 200`);
   type Row = { path: string; file_kind: string | null; version: number; purpose: string; rank: number; snippet: string };
-  let rows = res.rows as Row[];
+  const contentQuery = async (tsq: string, weight: number, exclude: Set<string>): Promise<Row[]> => {
+    const res = await db.execute(sql`
+      with q as (select (websearch_to_tsquery('cw_sv', ${tsq}) || websearch_to_tsquery('cw_en', ${tsq})) as tsq)
+      select n.path, n.file_kind, fv.version, fv.purpose,
+             ${weight}::float * ts_rank_cd(to_tsvector('cw_sv', coalesce(fv.text, '')) || to_tsvector('cw_en', coalesce(fv.text, '')), q.tsq) as rank,
+             ts_headline('cw_sv', fv.text, q.tsq, 'StartSel=«,StopSel=»,MaxWords=30,MinWords=12,MaxFragments=2,FragmentDelimiter= … ') as snippet
+        from file_versions fv
+        join nodes n on n.id = fv.node_id
+        cross join q
+       where fv.is_current and n.deleted_at is null
+         and (to_tsvector('cw_sv', coalesce(fv.text, '')) || to_tsvector('cw_en', coalesce(fv.text, ''))) @@ q.tsq
+         and ${scope} ${kindSql}
+       order by rank desc
+       limit 200`);
+    return (res.rows as Row[]).filter((r) => !exclude.has(r.path));
+  };
 
-  // Name and purpose matches rank below content matches.
+  // 1. All words must match (websearch syntax: "phrases", -exclude, or).
+  let rows = await contentQuery(q, 1, new Set());
+  const seen = new Set(rows.map((r) => r.path));
+
+  // 2. Not enough: any word may match, ranked below files that match all words.
+  const words = q
+    .replace(/["()]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !w.startsWith("-") && w.toLowerCase() !== "or");
+  if (rows.length < limit && words.length > 1) {
+    const more = await contentQuery(words.join(" or "), 0.5, seen);
+    for (const r of more) seen.add(r.path);
+    rows = rows.concat(more);
+  }
+
+  // 3. Names and purposes containing the query (or, with several words, any word) rank below content matches.
+  const needles = [q, ...(words.length > 1 ? words : [])].map((w) => `%${likePrefix(w).slice(0, -1)}%`);
+  const nameMatch = sql.join(
+    needles.map((nd) => sql`n.name ilike ${nd} escape '\\' or n.purpose ilike ${nd} escape '\\'`),
+    sql` or `,
+  );
   const nameRes = await db.execute(sql`
-    select n.path, n.file_kind, n.current_version as version, n.purpose, 0.01::float as rank, n.purpose as snippet
+    select n.path, n.file_kind, n.current_version as version, n.purpose, 0.001::float as rank, n.purpose as snippet
       from nodes n
-     where n.deleted_at is null and n.kind = 'file'
-       and (n.name ilike ${"%" + likePrefix(q).slice(0, -1) + "%"} or n.purpose ilike ${"%" + likePrefix(q).slice(0, -1) + "%"})
+     where n.deleted_at is null and n.kind = 'file' and (${nameMatch})
        and ${scope} ${kindSql}
      limit 100`);
-  const seen = new Set(rows.map((r) => r.path));
   rows = rows.concat((nameRes.rows as Row[]).filter((r) => !seen.has(r.path)));
+  // A content match that also matches by name moves up.
+  const byName = new Set((nameRes.rows as Row[]).map((r) => r.path));
+  rows.sort((a, b) => Number(b.rank) * (byName.has(b.path) ? 1.5 : 1) - Number(a.rank) * (byName.has(a.path) ? 1.5 : 1));
 
   const access = await resolveMany(db, actor, rows.map((r) => r.path));
   return rows

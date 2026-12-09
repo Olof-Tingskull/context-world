@@ -290,4 +290,17 @@ describe("search and grep", () => {
     expect((await grep(carl.actor, "secret")).hits.length).toBe(0);
     expect((await grep(anna.actor, "^secret", { regex: true })).hits[0]?.path).toBe("/anna/private/diary.md");
   });
+
+  it("falls back to any word, ranks all-word matches first and matches names", async () => {
+    await writeText(anna.actor, "/anna/private/fika.md", "Kanelbulle och kaffe på Kafé Linden", "new", { via: "mcp", purpose: "Fika notes" });
+    await writeText(anna.actor, "/anna/private/te.md", "Grönt te och en kanelbulle", "new", { via: "mcp", purpose: "Tea" });
+    // "kvitto" is only in the other file's name: no file has all words, so any word counts.
+    const hits = (await search(anna.actor, "Linden kvitto")).map((h) => h.path);
+    expect(hits).toContain("/anna/private/fika.md");
+    expect(hits).toContain("/anna/private/kvitto.md");
+    // Both words in one file beat one word.
+    const both = (await search(anna.actor, "kanelbulle kaffe")).map((h) => h.path);
+    expect(both[0]).toBe("/anna/private/fika.md");
+    expect(both).toContain("/anna/private/te.md");
+  });
 });

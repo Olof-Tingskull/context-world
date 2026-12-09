@@ -1,14 +1,15 @@
 // REST API for the web UI. Thin: it parses input and calls the shared operations.
-import { chooseHandle, enabledProviders, type FullUser, getSessionUser, isHandleAvailable, validateHandle } from "@cw/auth";
+import { chooseHandle, enabledProviders, getSessionUser, isHandleAvailable, validateHandle } from "@cw/auth";
+import { spend } from "@cw/ai";
 import { env } from "@cw/config";
 import { FsError, readOriginal, restore, revokeShareLink, setPurpose, trash, userActor } from "@cw/fs";
-import { ops, type OpsContext } from "@cw/mcp";
+import { ops } from "@cw/mcp";
+import { opsCtx, requireUser, type Vars } from "./context";
 import { type Context, Hono } from "hono";
 import { errorResponse } from "./http";
 import { registerUploadRoutes } from "./upload";
 import { registerSessionRoutes } from "./sessions";
 
-type Vars = { Variables: { user: FullUser | null } };
 export const api = new Hono<Vars>();
 
 api.use("*", async (c, next) => {
@@ -17,17 +18,6 @@ api.use("*", async (c, next) => {
 });
 
 api.onError((err, c) => errorResponse(c, err));
-
-export function requireUser(c: Context<Vars>): FullUser {
-  const user = c.get("user");
-  if (!user) throw new FsError("FORBIDDEN", "Log in first.");
-  if (!user.handle) throw new FsError("FORBIDDEN", "Choose a handle first.");
-  return user;
-}
-
-export function opsCtx(user: FullUser): OpsContext {
-  return { actor: userActor(user.id), userId: user.id, via: "web" };
-}
 
 api.get("/me", (c) => {
   const user = c.get("user");
@@ -118,6 +108,11 @@ api.get("/fs/search", async (c) =>
 api.get("/fs/grep", async (c) =>
   c.json(await ops.grep(opsCtx(requireUser(c)), { pattern: q(c, "pattern"), path: q(c, "path"), regex: q(c, "regex") === "1", limit: num(q(c, "limit")) })),
 );
+/** Model spend for files in your own root (extraction, image descriptions, purposes). */
+api.get("/usage", async (c) => {
+  const user = requireUser(c);
+  return c.json(await spend(Number(c.req.query("days") ?? 30), `/${user.handle}`));
+});
 api.post("/fs/query", async (c) => c.json(await ops.query(opsCtx(requireUser(c)), await c.req.json())));
 
 registerUploadRoutes(api);
