@@ -1,6 +1,9 @@
+import { controllerHandlers, enqueueReconcileAll } from "@cw/controllers";
 import type { Handler } from "@cw/jobs";
 
-/** Extra job handlers and startup work (controllers are added in milestone 6). */
+/** Controller job handlers. Every controlled node is reconciled when the worker starts. */
 export async function workerStartup(): Promise<Record<string, Handler>> {
-  return {};
+  const n = await enqueueReconcileAll();
+  if (n) console.log(`[worker] queued reconcile of ${n} app(s)`);
+  return controllerHandlers;
 }

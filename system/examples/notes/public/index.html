@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notes</title>
+  <script src="/sys.js"></script>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 36rem; margin: 3rem auto; padding: 0 1rem; color: #1c1917; }
+    h1 { font-size: 1.5rem; margin-bottom: .2rem; }
+    .muted { color: #78716c; font-size: .9rem; }
+    form { display: flex; gap: .5rem; margin: 1.2rem 0; }
+    input[type=text] { flex: 1; padding: .55rem .7rem; border: 1px solid #d6d3d1; border-radius: .4rem; font: inherit; }
+    button { padding: .55rem .9rem; border: 1px solid #1c1917; border-radius: .4rem; background: #1c1917; color: #fff; font: inherit; cursor: pointer; }
+    ul { list-style: none; padding: 0; }
+    li { display: flex; align-items: center; gap: .6rem; padding: .5rem 0; border-bottom: 1px solid #e7e5e4; }
+    li.done span { text-decoration: line-through; color: #a8a29e; }
+    li span { flex: 1; white-space: pre-wrap; }
+    li button { background: none; color: #a8a29e; border: 0; padding: 0 .3rem; }
+    .error { color: #b91c1c; }
+  </style>
+</head>
+<body>
+  <h1>🗒️ Notes</h1>
+  <div class="muted" id="who"></div>
+  <form id="form"><input type="text" id="text" placeholder="New note" autocomplete="off"><button>Add</button></form>
+  <div class="error" id="error"></div>
+  <ul id="list"></ul>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const show = (err) => { $("error").textContent = err.message; };
+    function render(notes) {
+      $("error").textContent = "";
+      $("list").replaceChildren(...notes.map((n) => {
+        const li = document.createElement("li");
+        if (n.done) li.className = "done";
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = !!n.done;
+        box.onchange = () => sys.call("toggle", { id: n.id }).then(render).catch(show);
+        const text = document.createElement("span");
+        text.textContent = n.text;
+        const del = document.createElement("button");
+        del.textContent = "×";
+        del.title = "Delete";
+        del.onclick = () => sys.call("remove", { id: n.id }).then(render).catch(show);
+        li.append(box, text, del);
+        return li;
+      }));
+    }
+    $("form").onsubmit = (ev) => {
+      ev.preventDefault();
+      sys.call("add", { text: $("text").value }).then((notes) => { $("text").value = ""; render(notes); }).catch(show);
+    };
+    (async () => {
+      const me = await sys.me();
+      if (!me) { $("who").innerHTML = 'Notes are personal. <a href="#" id="login">Log in</a> to keep yours.'; $("login").onclick = () => sys.login(); return; }
+      $("who").textContent = "Only you (@" + me.handle + ") can see these notes.";
+      render(await sys.call("list"));
+    })().catch(show);
+  </script>
+</body>
+</html>

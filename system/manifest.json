@@ -2,11 +2,26 @@
   "folders": {
     "/system/schemas": "Built-in JSON Schemas. Only these have controllers.",
     "/system/docs": "Docs for AI agents: how the tree works and how to build pages and apps",
-    "/system/examples": "Example apps and pages to learn from"
+    "/system/examples": "Example apps and pages to learn from",
+    "/system/examples/guestbook": "Example app: a shared guestbook (server code + shared SQLite)",
+    "/system/examples/guestbook/server": "Server code of the guestbook example",
+    "/system/examples/guestbook/public": "Frontend of the guestbook example",
+    "/system/examples/notes": "Example app: private notes stored in each user's appdata",
+    "/system/examples/notes/server": "Server code of the notes example",
+    "/system/examples/notes/public": "Frontend of the notes example",
+    "/system/examples/three-demo": "Example page: Three.js from a CDN with an fs: data block"
   },
   "files": {
     "/system/schemas/schema.json": "Meta-schema: marks schema files and validates them as JSON Schema",
     "/system/schemas/sqlite.json": "Marker schema for SQLite data files",
-    "/system/schemas/app.json": "App manifest schema (sys:app@1), reconciled by the app controller"
+    "/system/schemas/app.json": "App manifest schema (sys:app@1), reconciled by the app controller",
+    "/system/examples/guestbook/app.json": "App manifest of the guestbook example",
+    "/system/examples/guestbook/server/index.ts": "Guestbook server functions: entries, sign, remove (ctx.shared.db)",
+    "/system/examples/guestbook/public/index.html": "Guestbook frontend using sys.js",
+    "/system/examples/notes/app.json": "App manifest of the notes example",
+    "/system/examples/notes/server/index.ts": "Notes server functions: list, add, toggle, remove (ctx.me.db)",
+    "/system/examples/notes/public/index.html": "Notes frontend using sys.js and sys.login",
+    "/system/examples/three-demo/index.html": "Three.js page: import map from a CDN, config inlined from config.json",
+    "/system/examples/three-demo/config.json": "Settings for the Three.js demo, read as a data block"
   }
 }

@@ -114,7 +114,8 @@ export function registerTools(server: McpServer, ctx: ops.OpsContext): void {
     run(async () => {
       const r = await ops.write(ctx, args);
       if (!r.changed) return `No change: ${r.node.path} already has this content (version ${r.version}).`;
-      return `${r.created ? "Created" : "Updated"} ${r.node.path} (version ${r.version}).${r.pageUrl ? ` The user can open the page at ${r.pageUrl}` : ""}`;
+      const appHint = r.appFolder ? ` This is part of the app ${r.appFolder}: the app controller rebuilds it in a moment; check info("${r.appFolder}") for status, errors and its URL.` : "";
+      return `${r.created ? "Created" : "Updated"} ${r.node.path} (version ${r.version}).${r.pageUrl && !r.appFolder ? ` The user can open the page at ${r.pageUrl}` : ""}${appHint}`;
     }),
   );
 

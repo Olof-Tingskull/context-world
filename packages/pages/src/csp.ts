@@ -8,7 +8,7 @@ export const PAGE_CDNS = ["https://cdn.jsdelivr.net", "https://unpkg.com", "http
  * a page can only read what its author can read too, so there is nothing of the reader's to leak.
  * Only the web app (PUBLIC_URL) may frame pages.
  */
-export function pageCsp(opts: { sandbox?: boolean } = {}): string {
+export function pageCsp(opts: { sandbox?: boolean; app?: boolean } = {}): string {
   const cdns = PAGE_CDNS.join(" ");
   const parts = [
     "default-src 'self'",
@@ -17,7 +17,8 @@ export function pageCsp(opts: { sandbox?: boolean } = {}): string {
     `font-src 'self' data: ${cdns} https://fonts.gstatic.com`,
     "img-src 'self' data: blob: https:",
     "media-src 'self' data: blob: https:",
-    "connect-src 'self' data: blob: https:",
+    // App frontends receive the caller's app data from their server functions, so they may only talk to their own origin (and CDNs).
+    opts.app ? `connect-src 'self' ${cdns}` : "connect-src 'self' data: blob: https:",
     "worker-src 'self' blob:",
     "frame-src 'self'",
     "object-src 'none'",
@@ -29,7 +30,7 @@ export function pageCsp(opts: { sandbox?: boolean } = {}): string {
   return parts.join("; ");
 }
 
-export function pageHeaders(contentType: string, opts: { sandbox?: boolean; cache?: string } = {}): Record<string, string> {
+export function pageHeaders(contentType: string, opts: { sandbox?: boolean; app?: boolean; cache?: string } = {}): Record<string, string> {
   return {
     "Content-Type": contentType,
     "Content-Security-Policy": pageCsp(opts),

@@ -1,0 +1,6 @@
+{
+  "$schema": "sys:app@1",
+  "name": "Guestbook",
+  "description": "Sign the guestbook. Everyone who can use the app sees all entries.",
+  "icon": "📖"
+}

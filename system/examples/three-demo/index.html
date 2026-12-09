@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Three.js demo</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; font: 14px system-ui, sans-serif; }
+    #label { position: fixed; left: 1rem; bottom: 1rem; color: #fff; opacity: .7; }
+  </style>
+  <!-- A data block: the server inlines config.json here, so the page needs no fetch. -->
+  <script type="application/json" id="config" src="fs:config.json"></script>
+  <!-- Libraries may come from cdn.jsdelivr.net, unpkg.com, cdnjs.cloudflare.com or esm.sh. -->
+  <script type="importmap">
+    { "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <div id="label"></div>
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    const config = JSON.parse(document.getElementById("config").textContent);
+    document.getElementById("label").textContent = config.title + " · drag to orbit";
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(devicePixelRatio);
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(config.background);
+    const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 100);
+    camera.position.set(0, 0, 7);
+
+    const knot = new THREE.Mesh(
+      new THREE.TorusKnotGeometry(1.4, 0.45, 200, 32),
+      new THREE.MeshStandardMaterial({ color: config.color, roughness: 0.35, metalness: 0.25 }),
+    );
+    scene.add(knot);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x222222, 1.2));
+    const sun = new THREE.DirectionalLight(0xffffff, 2);
+    sun.position.set(3, 5, 4);
+    scene.add(sun);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    addEventListener("resize", () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+    const clock = new THREE.Clock();
+    renderer.setAnimationLoop(() => {
+      const t = clock.getDelta() * config.speed;
+      knot.rotation.x += t * 0.5;
+      knot.rotation.y += t;
+      controls.update();
+      renderer.render(scene, camera);
+    });
+  </script>
+</body>
+</html>

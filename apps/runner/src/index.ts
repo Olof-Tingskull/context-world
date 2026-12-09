@@ -1,9 +1,9 @@
-// Placeholder until milestone 6: the QuickJS app runner.
+// Entry point of the app runner (see server.ts). Reads only RUNNER_PORT and HOST_API_URL; never loads .env.
 import { serve } from "@hono/node-server";
-import { Hono } from "hono";
+import { createRunnerApp } from "./server";
 
-const app = new Hono();
-app.get("/healthz", (c) => c.json({ ok: true }));
-const port = Number(process.env.RUNNER_PORT ?? 4200);
-serve({ fetch: app.fetch, port, hostname: "127.0.0.1" });
-console.log(`[runner] listening on 127.0.0.1:${port}`);
+const PORT = Number(process.env.RUNNER_PORT ?? 4200);
+const HOST_API_URL = process.env.HOST_API_URL ?? "http://127.0.0.1:4101";
+
+serve({ fetch: createRunnerApp(HOST_API_URL).fetch, port: PORT, hostname: "127.0.0.1" });
+console.log(`[runner] listening on 127.0.0.1:${PORT}, host API ${HOST_API_URL}`);

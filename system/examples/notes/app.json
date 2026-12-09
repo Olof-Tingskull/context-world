@@ -1,0 +1,6 @@
+{
+  "$schema": "sys:app@1",
+  "name": "Notes",
+  "description": "Private notes. Each user's notes are stored in their own appdata folder; nobody else can see them.",
+  "icon": "🗒️"
+}

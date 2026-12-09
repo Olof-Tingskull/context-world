@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guestbook</title>
+  <script src="/sys.js"></script>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; color: #292524; background: #fafaf9; }
+    h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+    .muted { color: #78716c; font-size: .9rem; }
+    form { display: flex; gap: .5rem; margin: 1.5rem 0; }
+    input { flex: 1; padding: .6rem .8rem; border: 1px solid #d6d3d1; border-radius: .5rem; font: inherit; }
+    button { padding: .6rem 1rem; border: 0; border-radius: .5rem; background: #292524; color: white; font: inherit; cursor: pointer; }
+    button:disabled { opacity: .5; }
+    ul { list-style: none; padding: 0; }
+    li { background: white; border: 1px solid #e7e5e4; border-radius: .75rem; padding: .8rem 1rem; margin-bottom: .6rem; }
+    li .who { font-weight: 600; }
+    li .x { float: right; background: none; color: #a8a29e; padding: 0 .3rem; }
+    .error { color: #b91c1c; }
+  </style>
+</head>
+<body>
+  <h1>📖 Guestbook</h1>
+  <div class="muted" id="hello">Loading…</div>
+  <form id="form">
+    <input id="message" placeholder="Leave a message" maxlength="500" autocomplete="off" required>
+    <button id="send">Sign</button>
+  </form>
+  <div class="error" id="error"></div>
+  <ul id="list"></ul>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let me = null;
+
+    function render(entries) {
+      $("list").replaceChildren(...entries.map((e) => {
+        const li = document.createElement("li");
+        const who = document.createElement("span");
+        who.className = "who";
+        who.textContent = e.name + " (@" + e.handle + ")";
+        const when = document.createElement("span");
+        when.className = "muted";
+        when.textContent = " · " + new Date(e.createdAt + "Z").toLocaleString();
+        const text = document.createElement("div");
+        text.textContent = e.message;
+        li.append(who, when, text);
+        if (me && me.handle === e.handle) {
+          const x = document.createElement("button");
+          x.className = "x";
+          x.textContent = "×";
+          x.title = "Remove";
+          x.onclick = () => sys.call("remove", { id: e.id }).then(render).catch(show);
+          li.prepend(x);
+        }
+        return li;
+      }));
+      if (!entries.length) $("list").innerHTML = '<li class="muted">No entries yet. Be the first!</li>';
+    }
+
+    function show(err) { $("error").textContent = err.message; }
+
+    $("form").onsubmit = async (ev) => {
+      ev.preventDefault();
+      $("error").textContent = "";
+      $("send").disabled = true;
+      try {
+        render(await sys.call("sign", { message: $("message").value }));
+        $("message").value = "";
+      } catch (err) { show(err); }
+      $("send").disabled = false;
+    };
+
+    (async () => {
+      me = await sys.me();
+      $("hello").textContent = me ? "Signed in as " + me.name + " (@" + me.handle + ")" : "You are visiting through a public link.";
+      render(await sys.call("entries"));
+    })().catch(show);
+  </script>
+</body>
+</html>

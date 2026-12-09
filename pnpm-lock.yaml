@@ -172,12 +172,21 @@ importers:
       '@cw/config':
         specifier: workspace:*
         version: link:packages/config
+      '@cw/controllers':
+        specifier: workspace:*
+        version: link:packages/controllers
       '@cw/db':
         specifier: workspace:*
         version: link:packages/db
       '@cw/fs':
         specifier: workspace:*
         version: link:packages/fs
+      '@cw/sqlite':
+        specifier: workspace:*
+        version: link:packages/sqlite
+      '@hono/node-server':
+        specifier: ^2.1.11
+        version: 2.1.11(hono@5.0.0)
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.4
@@ -214,6 +223,10 @@ importers:
       quickjs-emscripten:
         specifier: ^0.32.0
         version: 0.32.0
+    devDependencies:
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
 
   apps/server:
     dependencies:
@@ -350,6 +363,9 @@ importers:
 
   packages/apps:
     dependencies:
+      '@cw/auth':
+        specifier: workspace:*
+        version: link:../auth
       '@cw/config':
         specifier: workspace:*
         version: link:../config
@@ -362,6 +378,9 @@ importers:
       '@cw/fs':
         specifier: workspace:*
         version: link:../fs
+      '@cw/pages':
+        specifier: workspace:*
+        version: link:../pages
       '@cw/sqlite':
         specifier: workspace:*
         version: link:../sqlite

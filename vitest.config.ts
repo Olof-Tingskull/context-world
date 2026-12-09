@@ -15,6 +15,9 @@ export default defineConfig({
       S3_BUCKET: "context-world-test",
       DATA_DIR: ".data/test",
       AUTH_DEV_LOGIN: "1",
+      RUNNER_URL: "http://127.0.0.1:4299",
+      INTERNAL_PORT: "4298",
+      SQLITE_SNAPSHOT_MS: "50",
       // Tests never call OpenAI unless a test opts in explicitly.
       OPENAI_API_KEY: "",
     },

@@ -51,7 +51,7 @@ export async function write(ctx: OpsContext, input: unknown) {
   const i = parse(S.writeInput, input);
   const res = await fs.writeText(ctx.actor, i.path, i.content, fs.parseExpectedVersion(i.expectedVersion), { purpose: i.purpose, via: ctx.via });
   // Stable URL for the user (logs in if needed, then opens the page on its own origin).
-  return { ...res, pageUrl: res.node.mimeType === "text/html" ? pageSessionUrl(res.node.path) : undefined };
+  return { ...res, pageUrl: res.node.mimeType === "text/html" ? pageSessionUrl(res.node.path) : undefined, appFolder: await appFolderOf(res.node.path) };
 }
 
 export async function edit(ctx: OpsContext, input: unknown) {
@@ -142,6 +142,13 @@ export async function info(ctx: OpsContext, input: unknown) {
     links: res.links?.map((l) => ({ ...l, url: linkUrl(res.node, l.token, hasIndex) })),
     ...(isPage(res.node, hasIndex) ? { pageUrl: pageSessionUrl(res.node.path) } : {}),
   };
+}
+
+/** The app folder whose app.json governs a path, if any (writes there trigger a rebuild). */
+async function appFolderOf(path: string): Promise<string | undefined> {
+  const manifests = await internal.governingManifests(path, "app.json", "/system/schemas/app.json");
+  const m = manifests.sort((a, b) => b.path.length - a.path.length)[0];
+  return m ? fs.parentPath(m.path) : undefined;
 }
 
 /** HTML files and folders with an index.html are pages, opened on the pages origin. */
