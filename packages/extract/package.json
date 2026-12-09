@@ -1,0 +1,7 @@
+{
+  "name": "@cw/extract",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@cw/ai": "workspace:*", "@cw/fs": "workspace:*", "@cw/jobs": "workspace:*", "@cw/storage": "workspace:*", "pdfjs-dist": "^6.5.438" }
+}

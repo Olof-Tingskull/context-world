@@ -1,0 +1,17 @@
+{
+  "name": "@cw/sqlite",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@cw/config": "workspace:*",
+    "@cw/fs": "workspace:*",
+    "@cw/storage": "workspace:*",
+    "better-sqlite3": "^13.2.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13"
+  }
+}

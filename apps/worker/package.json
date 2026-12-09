@@ -1,0 +1,15 @@
+{
+  "name": "@cw/worker",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "tsx watch --clear-screen=false src/index.ts", "start": "tsx src/index.ts" },
+  "dependencies": {
+    "@cw/ai": "workspace:*",
+    "@cw/config": "workspace:*",
+    "@cw/controllers": "workspace:*",
+    "@cw/db": "workspace:*",
+    "@cw/extract": "workspace:*",
+    "@cw/fs": "workspace:*",
+    "@cw/jobs": "workspace:*"
+  }
+}

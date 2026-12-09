@@ -1,0 +1,7 @@
+{
+  "name": "@cw/ai",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@cw/config": "workspace:*", "@cw/db": "workspace:*", "drizzle-orm": "^0.45.4", "openai": "^7.71.0" }
+}

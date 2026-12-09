@@ -1,0 +1,36 @@
+name: context-world
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: cw
+      POSTGRES_PASSWORD: cw
+      POSTGRES_DB: cw
+    ports:
+      - "127.0.0.1:5442:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cw"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # S3-compatible object store. MinIO no longer publishes public images,
+  # so RustFS (MinIO-compatible, Apache-2.0) stands in. Any S3 endpoint works.
+  s3:
+    image: rustfs/rustfs:latest
+    environment:
+      RUSTFS_ACCESS_KEY: cws3
+      RUSTFS_SECRET_KEY: cws3-secret
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports:
+      - "127.0.0.1:9100:9000"
+      - "127.0.0.1:9101:9001"
+    volumes:
+      - s3data:/data
+
+volumes:
+  pgdata:
+  s3data:

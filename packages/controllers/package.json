@@ -1,0 +1,7 @@
+{
+  "name": "@cw/controllers",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@cw/config": "workspace:*", "@cw/db": "workspace:*", "@cw/fs": "workspace:*", "@cw/jobs": "workspace:*", "@cw/storage": "workspace:*", "drizzle-orm": "^0.45.4", "esbuild": "^0.28.2" }
+}

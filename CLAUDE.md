@@ -1,0 +1,61 @@
+# context-world
+
+A shared, hierarchical file system on a server, built for AI agents to navigate (over MCP) and for people to build things in (pages and apps). One global tree; every user owns a root `/<handle>`. Public is a permission, not a place.
+
+All code, comments, docs and commit messages are in English.
+
+## Layout
+
+- `apps/server` – Hono. Routes by Host: main origin (`/api`, `/auth`, `/mcp`, `/.well-known`), pages origin (`*.pages.localhost`), app origins (`*.apps.localhost`). Also the internal host API for the runner on `127.0.0.1:INTERNAL_PORT`.
+- `apps/worker` – job queue consumer (Postgres `jobs`, `FOR UPDATE SKIP LOCKED`): extraction, vision, purposes, app reconciles.
+- `apps/runner` – runs app server code in QuickJS. Has no database or bucket credentials (never import `@cw/config` there).
+- `apps/web` – Next.js + Tailwind. The main origin; proxies `/api`, `/auth`, `/mcp`, `/.well-known` to the server.
+- `packages/*` – domain logic. Apps are thin adapters.
+  - `config` env (zod), `db` Drizzle schema + migrations, `storage` S3 bucket, `fs` the file system (paths, permissions, versions, schemas, search, sharing), `auth` Better Auth + handles, `jobs` queue, `ai` OpenAI wrapper + spend log, `extract` PDF/image/purpose jobs, `sqlite` SQLite data files, `mcp` shared operations + MCP tools, `controllers` reconcile loop + app controller, `apps` app calls/sessions/host API, `pages` HTML `fs:` resolution + CSP.
+- `system/` – mirrored into `/system` at server start (built-in schemas, docs for agents, examples). Edit files here, not in the tree.
+
+## Core rules
+
+- **Each table is owned by exactly one package** (see the header comment in `packages/db/src/schema/*.ts`). Other packages call that package's API. Exception: test helpers in `test/`.
+- Domain functions take an `Actor` (`user`, `system`, `link`, `anonymous`) and check permissions themselves. Functions in `@cw/fs` `internal` skip checks and are for system processes only.
+- Errors are written for AI agents: say what went wrong and what to do next (`FsError` with a code). CONFLICT carries the current content.
+- Zod schemas for inputs live in `@cw/mcp` (`schemas.ts`) and are shared by REST and MCP; both call `@cw/mcp` `ops`.
+- MCP calls never make model calls. Only the worker calls OpenAI (cheap model), and every call is logged in `model_calls`.
+- App code never runs in the server process, never gets credentials, and reaches the server only through the internal host API with a short-lived scoped token.
+- Pages and apps each get their own origin with CSP headers. The main origin is never framed (`frame-ancestors 'none'`). Raw originals are served with `nosniff`, and as attachments except images and PDFs.
+- Only system schemas (`/system/schemas/*`) have controllers. Controllers are idempotent; all controlled nodes are reconciled on worker start.
+- Never commit `.env`. `.env.example` lists every variable.
+
+## Permissions (implemented in `packages/fs/src/access.ts`)
+
+1. Owner of the node or any ancestor: full access (and sharing).
+2. Otherwise the nearest node upward that has ACL rows decides (rows for other principals still decide: they mean "no"). None: no access.
+3. ACL principals: `user` or `everyone` (all logged-in users). Public links (`share_links`) give read (or use, for apps) to a subtree without login.
+4. Locked nodes in the chain can only be changed by their own owner (`/system` is locked and owned by the system user).
+5. Folders you cannot read but that contain accessible descendants are listed with only those descendants.
+- Levels: `use` < `read` < `write`. Read or write imply use. `use` alone never allows reading files through the file system.
+
+## Decisions (where the spec was ambiguous)
+
+- **Node 26** is what is installed; the code targets Node ≥ 24.
+- **S3 store: RustFS** instead of MinIO in Docker Compose (MinIO no longer publishes public images). Any S3 endpoint works via `S3_*`.
+- **Dev login** (`AUTH_DEV_LOGIN=1`): password-less login by name for local testing without Google/GitHub apps. Off unless set.
+- **Better Auth 1.7**: the old `mcp` plugin is gone; we use `@better-auth/oauth-provider` (+ `jwt`) with dynamic client registration and the MCP resource `PUBLIC_URL/mcp` as token audience. Auth tables in `packages/db/src/schema/oauth.ts` are generated with `pnpm dlx auth@1.7.30 generate`.
+- **Search configs**: `cw_sv` uses the Swedish stemmer without unaccent (unaccent before the stemmer breaks å/ä/ö stems); `cw_en` uses unaccent + English stemmer. Documents are indexed with both, so accent-free queries still match whole words.
+- **`file_versions.is_current`** marks current versions so search indexes can be partial.
+- **New nodes are owned by their parent's owner**; moves set the subtree's owner to the destination parent's owner. In practice the root owner owns everything in a root.
+- **Schemas**: a `.json` file declares its schema with top-level `"$schema"`: `sys:<name>@<n>` (built-in), an absolute tree path (user schema), or a json-schema.org URL (the file is a schema; validated by the meta-schema `/system/schemas/schema.json`, which points to itself). `.sqlite` files get `sys:sqlite@1` by extension.
+- **App status** (`meta.app`) is stored on the app folder node (the folder is the app); `info` on `app.json` shows it too.
+- **mkdir** of an existing folder succeeds with `created: false`.
+- **Public links** cover the whole subtree of the linked node (deeper ACLs do not restrict them).
+- **QuickJS**: the asyncify build is used, but host functions return QuickJS promises (deferred) instead of asyncified calls, because asyncified calls cannot resume inside pending jobs (after an `await`).
+
+## Running
+
+```bash
+docker compose up -d     # Postgres :5442, S3 (RustFS) :9100
+pnpm install
+pnpm dev                 # migrate, then server :4100, worker, runner :4200, web :4000
+pnpm test                # vitest against a fresh cw_test database
+pnpm typecheck
+```

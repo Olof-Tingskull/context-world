@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sys:schema@1",
+  "title": "JSON Schema",
+  "description": "The meta-schema. A .json file whose \"$schema\" is a json-schema.org URL is a schema file and is validated as a JSON Schema. Other files point to a schema file with \"$schema\": \"/path/to/schema.json\" (or a built-in \"sys:<name>@<version>\") and are validated against it on every write. This file points to itself.",
+  "type": ["object", "boolean"]
+}

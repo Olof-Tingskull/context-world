@@ -1,0 +1,6 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sys:sqlite@1",
+  "title": "SQLite data file",
+  "description": "Marker schema for .sqlite files. Assigned automatically by extension. SQLite files change only through app code (ctx.shared.db, ctx.me.db) and are read with the query tool. The server snapshots them as new versions."
+}

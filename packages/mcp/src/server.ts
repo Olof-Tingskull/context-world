@@ -1,0 +1,195 @@
+import type { FullUser } from "@cw/auth";
+import { env, pagesOrigin } from "@cw/config";
+import { list as fsList, readFile, userActor } from "@cw/fs";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { formatError, formatList, numberLines } from "./format";
+import * as ops from "./ops";
+import * as S from "./schemas";
+
+type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
+
+const text = (t: string): ToolResult => ({ content: [{ type: "text", text: t }] });
+
+async function run(fn: () => Promise<string>): Promise<ToolResult> {
+  try {
+    return text(await fn());
+  } catch (err) {
+    return { content: [{ type: "text", text: formatError(err) }], isError: true };
+  }
+}
+
+const DOCS_CAP = 40_000;
+
+/** Server instructions: tree conventions, the user's memory.md and the docs in /system/docs. */
+export async function buildInstructions(user: FullUser): Promise<string> {
+  const actor = userActor(user.id);
+  const handle = user.handle!;
+  let memory = "(empty)";
+  try {
+    memory = (await readFile(actor, `/${handle}/memory.md`, { full: true })).text ?? "(empty)";
+  } catch {
+    memory = "(missing: create it with write)";
+  }
+  let docs = "";
+  try {
+    const { entries } = await fsList(actor, "/system/docs", 1);
+    for (const e of entries.filter((x) => x.kind === "file").sort((a, b) => (a.name === "README.md" ? -1 : b.name === "README.md" ? 1 : a.name.localeCompare(b.name)))) {
+      const body = (await readFile(actor, e.path, { full: true })).text ?? "";
+      if (docs.length + body.length > DOCS_CAP) {
+        docs += `\n\n## ${e.path}\n(${e.purpose}. Not included here: read it with the read tool.)`;
+      } else docs += `\n\n## ${e.path}\n${body}`;
+    }
+  } catch {
+    docs = "\n(no docs found)";
+  }
+  return `You are connected to context-world: one shared, hierarchical file tree on a server, built for AI agents to navigate and for people to build things in.
+
+You act as @${handle}. Your root is /${handle}. Work there unless asked otherwise.
+
+Conventions:
+- One global tree. The top level holds only user roots (/<handle>). /system holds built-in schemas, docs and examples (read-only).
+- Every folder has a one-line purpose (mkdir requires it). Every file version has a purpose (write requires it for new files). Write good purposes: they are how others find things.
+- Writes need expectedVersion: "new" for a new file, else the current version. On CONFLICT you get the current content: merge your change into it and retry. Identical content creates no new version.
+- Use edit for small changes, write for new files or full rewrites. Paths are absolute; names are case-insensitive unique per folder.
+- File kinds: text (md, code, html, json, csv: write/edit), pdf and image (uploaded in the web UI; read returns extracted text or an image description), sqlite (read-only SQL with query; changed only by app code).
+- Find things with search (ranked full text) and grep (exact lines). list shows purposes; folders you cannot read but that contain shared items appear with only those items.
+- Access: read, write (implies read), use (apps only). Owners can share with a handle, "everyone" (all logged-in users) or a public "link".
+- Any .html file is a web page served at ${pagesOrigin(handle)}/<path below /${handle}>. Pages can reference other files with fs: URLs. A folder with app.json ("$schema": "sys:app@1") is an app with optional server code. Read /system/docs/building-apps.md before building pages or apps.
+- remove is a soft delete (restorable in the web UI). Do not touch other people's files unless asked.
+- Keep /${handle}/memory.md current: when you learn a lasting fact or preference about the user, edit it (short, true, no duplicates).
+
+Web UI: ${env.PUBLIC_URL}
+
+# /${handle}/memory.md
+${memory}
+
+# Docs (/system/docs)${docs}`;
+}
+
+/** Registers all tools on a server, bound to one user. MCP calls never make model calls. */
+export function registerTools(server: McpServer, ctx: ops.OpsContext): void {
+  const ro = { readOnlyHint: true, openWorldHint: false };
+  const rw = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+
+  server.registerTool("list", { title: "List folder", description: "List a folder as a tree with purposes, kinds, versions and your access. Start with list(\"/\") or your root.", inputSchema: S.listInput, annotations: ro }, (args) =>
+    run(async () => {
+      const res = await ops.list(ctx, args);
+      return formatList(res.path, res.entries);
+    }),
+  );
+
+  server.registerTool("read", { title: "Read file", description: "Read the text of a file with line numbers. For PDFs this is the extracted text, for images a description, for .sqlite a schema summary (use query for data).", inputSchema: S.readInput, annotations: ro }, (args) =>
+    run(async () => {
+      const r = await ops.read(ctx, args);
+      const header = `${r.node.path} — ${r.node.fileKind}, version ${r.version}${r.version !== r.node.version ? ` (current is ${r.node.version})` : ""}${r.purpose ? `, purpose: ${r.purpose}` : ""}`;
+      if (r.text === null) {
+        const pending = r.node.fileKind === "pdf" || r.node.fileKind === "image";
+        return `${header}\n(${pending ? "Text not extracted yet: extraction runs in the background, try again shortly." : "No text representation."})`;
+      }
+      const { body, total, shown } = numberLines(r.text, r.offset, r.limit);
+      const more = shown[1] < total ? `\n(lines ${shown[0]}-${shown[1]} of ${total}; pass offset ${shown[1] + 1} to continue)` : "";
+      const capped = r.textComplete ? "" : "\n(text was truncated at 200k characters)";
+      return `${header}\n${body}${more}${capped}`;
+    }),
+  );
+
+  server.registerTool("search", { title: "Search", description: "Ranked full-text search over everything you can read (content, names and purposes). Returns paths with snippets; matches are «marked».", inputSchema: S.searchInput, annotations: ro }, (args) =>
+    run(async () => {
+      const hits = await ops.search(ctx, args);
+      if (hits.length === 0) return "No matches.";
+      return hits.map((h) => `${h.path} (${h.fileKind} v${h.version})${h.purpose ? ` — ${h.purpose}` : ""}\n  ${h.snippet.replace(/\s+/g, " ").trim()}`).join("\n");
+    }),
+  );
+
+  server.registerTool("grep", { title: "Grep", description: "Find exact lines (case-sensitive) across files you can read. Returns path:line: text.", inputSchema: S.grepInput, annotations: ro }, (args) =>
+    run(async () => {
+      const res = await ops.grep(ctx, args);
+      if (res.hits.length === 0) return "No matching lines.";
+      return res.hits.map((h) => `${h.path}:${h.line}: ${h.text}`).join("\n") + (res.truncated ? "\n(more matches not shown; narrow with path or a more specific pattern)" : "");
+    }),
+  );
+
+  server.registerTool("write", { title: "Write file", description: 'Create or replace a text file. expectedVersion is "new" for a new file, otherwise the current version. purpose is required for new files. The parent folder must exist.', inputSchema: S.writeInput, annotations: rw }, (args) =>
+    run(async () => {
+      const r = await ops.write(ctx, args);
+      if (!r.changed) return `No change: ${r.node.path} already has this content (version ${r.version}).`;
+      return `${r.created ? "Created" : "Updated"} ${r.node.path} (version ${r.version}).${r.node.mimeType === "text/html" ? ` Open it at ${pagesOrigin(r.node.path.split("/")[1]!)}${r.node.path.slice(r.node.path.indexOf("/", 1))}` : ""}`;
+    }),
+  );
+
+  server.registerTool("edit", { title: "Edit file", description: "Replace exactly one occurrence of oldStr with newStr in a text file. Needs the current version as expectedVersion.", inputSchema: S.editInput, annotations: rw }, (args) =>
+    run(async () => {
+      const r = await ops.edit(ctx, args);
+      return r.changed ? `Edited ${r.node.path} (version ${r.version}).` : `No change to ${r.node.path} (version ${r.version}).`;
+    }),
+  );
+
+  server.registerTool("mkdir", { title: "Make folder", description: "Create a folder with a one-line purpose. The parent must exist.", inputSchema: S.mkdirInput, annotations: rw }, (args) =>
+    run(async () => {
+      const r = await ops.mkdir(ctx, args);
+      return r.created ? `Created folder ${r.node.path}.` : `Folder ${r.node.path} already exists (purpose: ${r.node.purpose}).`;
+    }),
+  );
+
+  server.registerTool("move", { title: "Move or rename", description: "Move or rename a file or folder (the whole subtree moves). The destination must not exist.", inputSchema: S.moveInput, annotations: rw }, (args) =>
+    run(async () => {
+      const r = await ops.move(ctx, args);
+      return `Moved to ${r.path}.`;
+    }),
+  );
+
+  server.registerTool("remove", { title: "Remove", description: "Soft-delete a file or folder (and its subtree). It can be restored from the trash.", inputSchema: S.removeInput, annotations: { ...rw, destructiveHint: true } }, (args) =>
+    run(async () => {
+      const r = await ops.remove(ctx, args);
+      return `Removed ${r.path} (${r.count} node${r.count === 1 ? "" : "s"}). It can be restored.`;
+    }),
+  );
+
+  server.registerTool("info", { title: "Info", description: "Metadata for a path: kind, purpose, version, schema, your access, app controller status, and (for owners) who it is shared with and its public links.", inputSchema: S.pathOnlyInput, annotations: ro }, (args) =>
+    run(async () => JSON.stringify(await ops.info(ctx, args), null, 2)),
+  );
+
+  server.registerTool("history", { title: "History", description: "Version history of a file (newest first). Read an old version with read(path, version).", inputSchema: S.pathOnlyInput, annotations: ro }, (args) =>
+    run(async () => {
+      const r = await ops.history(ctx, args);
+      return `${r.node.path}\n` + r.versions.map((v) => `v${v.version}${v.current ? " (current)" : ""}  ${v.createdAt}  ${v.via}${v.createdBy ? ` by ${v.createdBy}` : ""}  ${v.bytes} B  ${v.purpose}`).join("\n");
+    }),
+  );
+
+  server.registerTool("share", { title: "Share", description: 'Share a path you own with a handle, "everyone" (all logged-in users) or "link" (returns a public URL that works without login).', inputSchema: S.shareInput, annotations: rw }, (args) =>
+    run(async () => {
+      const r = await ops.share(ctx, args);
+      if (r.kind === "link") return `Public link (${r.link.access}) for ${r.link.nodePath}:\n${r.url}`;
+      return `Shared ${r.path} with ${r.principal} (${r.access}).`;
+    }),
+  );
+
+  server.registerTool("query", { title: "Query SQLite", description: "Run one read-only SELECT against a .sqlite file you can read. Returns up to 500 rows as JSON.", inputSchema: S.queryInput, annotations: ro }, (args) =>
+    run(async () => {
+      const r = await ops.query(ctx, args);
+      return JSON.stringify({ columns: r.columns, rows: r.rows, truncated: r.truncated });
+    }),
+  );
+}
+
+function wantsInstructions(body: unknown): boolean {
+  const msgs = Array.isArray(body) ? body : [body];
+  return msgs.some((m) => m && typeof m === "object" && (m as { method?: string }).method === "initialize");
+}
+
+/** Handles one stateless Streamable HTTP request for an authenticated user. */
+export async function handleMcpRequest(request: Request, user: FullUser): Promise<Response> {
+  let body: unknown;
+  if (request.method === "POST") body = await request.clone().json().catch(() => undefined);
+  const instructions = body !== undefined && wantsInstructions(body) ? await buildInstructions(user) : undefined;
+  const server = new McpServer({ name: "context-world", version: "0.1.0" }, { instructions, capabilities: { tools: {} } });
+  registerTools(server, { actor: userActor(user.id), userId: user.id, via: "mcp" });
+  const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+  await server.connect(transport);
+  try {
+    return await transport.handleRequest(request, body !== undefined ? { parsedBody: body } : undefined);
+  } finally {
+    void server.close();
+  }
+}

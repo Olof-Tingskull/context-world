@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+}
+body {
+  @apply bg-stone-50 text-stone-900 antialiased;
+}
+.prose-cw h1 { @apply text-2xl font-semibold mt-4 mb-2; }
+.prose-cw h2 { @apply text-xl font-semibold mt-4 mb-2; }
+.prose-cw h3 { @apply text-lg font-semibold mt-3 mb-1; }
+.prose-cw p { @apply my-2 leading-relaxed; }
+.prose-cw ul { @apply list-disc pl-6 my-2; }
+.prose-cw ol { @apply list-decimal pl-6 my-2; }
+.prose-cw code { @apply bg-stone-100 px-1 rounded text-[0.9em]; }
+.prose-cw pre { @apply bg-stone-100 p-3 rounded overflow-auto my-3 text-sm; }
+.prose-cw pre code { @apply bg-transparent p-0; }
+.prose-cw a { @apply text-blue-700 underline; }
+.prose-cw table { @apply border-collapse my-3; }
+.prose-cw th, .prose-cw td { @apply border border-stone-300 px-2 py-1; }
+.prose-cw blockquote { @apply border-l-4 border-stone-300 pl-3 text-stone-600; }
+.btn { @apply inline-flex items-center gap-1 rounded border border-stone-300 bg-white px-2.5 py-1 text-sm hover:bg-stone-100 disabled:opacity-50; }
+.btn-primary { @apply inline-flex items-center gap-1 rounded bg-stone-900 px-3 py-1.5 text-sm text-white hover:bg-stone-700 disabled:opacity-50; }
+.input { @apply rounded border border-stone-300 bg-white px-2 py-1 text-sm outline-none focus:border-stone-500; }

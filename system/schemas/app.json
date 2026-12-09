@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sys:app@1",
+  "title": "App manifest",
+  "description": "A folder containing an app.json with \"$schema\": \"sys:app@1\" is an app. Frontend in public/ (entry public/index.html), optional server code in server/index.ts (every export is callable with sys.call), shared data in data/. The app controller bundles server/ and serves the app on its own origin. See /system/docs/building-apps.md.",
+  "type": "object",
+  "required": ["$schema", "name"],
+  "properties": {
+    "$schema": { "const": "sys:app@1" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 80, "description": "Display name shown to users." },
+    "description": { "type": "string", "maxLength": 500 },
+    "icon": { "type": "string", "maxLength": 8, "description": "Optional emoji." }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,12 @@
+{
+  "folders": {
+    "/system/schemas": "Built-in JSON Schemas. Only these have controllers.",
+    "/system/docs": "Docs for AI agents: how the tree works and how to build pages and apps",
+    "/system/examples": "Example apps and pages to learn from"
+  },
+  "files": {
+    "/system/schemas/schema.json": "Meta-schema: marks schema files and validates them as JSON Schema",
+    "/system/schemas/sqlite.json": "Marker schema for SQLite data files",
+    "/system/schemas/app.json": "App manifest schema (sys:app@1), reconciled by the app controller"
+  }
+}

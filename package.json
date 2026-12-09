@@ -1,0 +1,31 @@
+{
+  "name": "context-world",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm db:migrate && concurrently -k -n server,worker,runner,web -c blue,magenta,yellow,green \"pnpm --filter @cw/server dev\" \"pnpm --filter @cw/worker dev\" \"pnpm --filter @cw/runner dev\" \"pnpm --filter @cw/web dev\"",
+    "db:generate": "pnpm --filter @cw/db generate",
+    "db:migrate": "pnpm --filter @cw/db migrate",
+    "typecheck": "tsc -p tsconfig.json --noEmit && pnpm --filter @cw/web typecheck",
+    "test": "vitest run",
+    "seed:examples": "pnpm --filter @cw/server seed:examples"
+  },
+  "devDependencies": {
+    "@cw/auth": "workspace:*",
+    "@cw/config": "workspace:*",
+    "@cw/db": "workspace:*",
+    "@cw/fs": "workspace:*",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.23.1",
+    "concurrently": "^10.1.0",
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

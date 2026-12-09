@@ -1,0 +1,7 @@
+{
+  "name": "@cw/apps",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@cw/config": "workspace:*", "@cw/controllers": "workspace:*", "@cw/db": "workspace:*", "@cw/fs": "workspace:*", "@cw/sqlite": "workspace:*", "@cw/storage": "workspace:*", "drizzle-orm": "^0.45.4" }
+}
