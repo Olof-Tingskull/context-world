@@ -9,6 +9,8 @@ import { type Context, Hono } from "hono";
 import { errorResponse } from "./http";
 import { registerUploadRoutes } from "./upload";
 import { registerSessionRoutes } from "./sessions";
+import { registerShareRoutes } from "./share";
+import { readerPageUrl } from "@cw/pages";
 
 export const api = new Hono<Vars>();
 
@@ -115,5 +117,25 @@ api.get("/usage", async (c) => {
 });
 api.post("/fs/query", async (c) => c.json(await ops.query(opsCtx(requireUser(c)), await c.req.json())));
 
+/** A fresh URL for a page on its own origin (used by the web UI's page frame). */
+api.get("/page-url", async (c) => {
+  const user = requireUser(c);
+  const path = q(c, "path") ?? "";
+  await ops.info(opsCtx(user), { path }); // NOT_FOUND unless the reader can see it
+  return c.json({ url: readerPageUrl(user.id, path) });
+});
+
+/** Stable link to a page: logs in if needed, then redirects to a fresh reader URL on the page's origin. */
+api.get("/page-session", async (c) => {
+  const user = c.get("user");
+  const path = q(c, "path") ?? "";
+  if (!user?.handle) {
+    const back = `/api/page-session?path=${encodeURIComponent(path)}`;
+    return c.redirect(`${env.PUBLIC_URL}/login?return=${encodeURIComponent(back)}`);
+  }
+  return c.redirect(readerPageUrl(user.id, path));
+});
+
 registerUploadRoutes(api);
+registerShareRoutes(api);
 registerSessionRoutes(api);

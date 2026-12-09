@@ -1,5 +1,6 @@
 // Operations shared by the MCP tools and the REST API. They return plain data; adapters format it.
 import { getUserByHandle, getUsersByIds } from "@cw/auth";
+import { pageSessionUrl } from "@cw/pages";
 import { appsOrigin, env, pagesOrigin } from "@cw/config";
 import type { Via } from "@cw/db";
 import * as fs from "@cw/fs";
@@ -48,7 +49,9 @@ export async function grep(ctx: OpsContext, input: unknown) {
 
 export async function write(ctx: OpsContext, input: unknown) {
   const i = parse(S.writeInput, input);
-  return fs.writeText(ctx.actor, i.path, i.content, fs.parseExpectedVersion(i.expectedVersion), { purpose: i.purpose, via: ctx.via });
+  const res = await fs.writeText(ctx.actor, i.path, i.content, fs.parseExpectedVersion(i.expectedVersion), { purpose: i.purpose, via: ctx.via });
+  // Stable URL for the user (logs in if needed, then opens the page on its own origin).
+  return { ...res, pageUrl: res.node.mimeType === "text/html" ? pageSessionUrl(res.node.path) : undefined };
 }
 
 export async function edit(ctx: OpsContext, input: unknown) {
@@ -137,7 +140,13 @@ export async function info(ctx: OpsContext, input: unknown) {
     owner: owner?.handle ? `@${owner.handle}` : res.node.ownerId,
     acl: res.acl?.map((a) => ({ ...a, principal: a.principalType === "everyone" ? "everyone" : `@${users.get(a.principal)?.handle ?? a.principal}` })),
     links: res.links?.map((l) => ({ ...l, url: linkUrl(res.node, l.token, hasIndex) })),
+    ...(isPage(res.node, hasIndex) ? { pageUrl: pageSessionUrl(res.node.path) } : {}),
   };
+}
+
+/** HTML files and folders with an index.html are pages, opened on the pages origin. */
+function isPage(node: fs.NodeInfo, hasIndex: boolean): boolean {
+  return (node.kind === "file" && node.mimeType === "text/html") || (node.kind === "folder" && hasIndex);
 }
 
 export async function query(ctx: OpsContext, input: unknown) {

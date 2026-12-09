@@ -1,5 +1,5 @@
 import type { FullUser } from "@cw/auth";
-import { env, pagesOrigin } from "@cw/config";
+import { env } from "@cw/config";
 import { list as fsList, readFile, userActor } from "@cw/fs";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -55,7 +55,7 @@ Conventions:
 - File kinds: text (md, code, html, json, csv: write/edit), pdf and image (uploaded in the web UI; read returns extracted text or an image description), sqlite (read-only SQL with query; changed only by app code).
 - Find things with search (ranked full text) and grep (exact lines). list shows purposes; folders you cannot read but that contain shared items appear with only those items.
 - Access: read, write (implies read), use (apps only). Owners can share with a handle, "everyone" (all logged-in users) or a public "link".
-- Any .html file is a web page served at ${pagesOrigin(handle)}/<path below /${handle}>. Pages can reference other files with fs: URLs. A folder with app.json ("$schema": "sys:app@1") is an app with optional server code. Read /system/docs/building-apps.md before building pages or apps.
+- Any .html file is a web page on its own origin. write and info return a pageUrl to give the user. In pages, fs:/abs/path or fs:relative/path in src/href attributes and import maps points to other files; <script type="application/json" src="fs:data.json"></script> inlines a file as data. Scripts may load from cdn.jsdelivr.net, unpkg.com, cdnjs.cloudflare.com and esm.sh. A folder with app.json ("$schema": "sys:app@1") is an app with optional server code. Read /system/docs/building-apps.md before building pages or apps.
 - remove is a soft delete (restorable in the web UI). Do not touch other people's files unless asked.
 - Keep /${handle}/memory.md current: when you learn a lasting fact or preference about the user, edit it (short, true, no duplicates).
 
@@ -114,7 +114,7 @@ export function registerTools(server: McpServer, ctx: ops.OpsContext): void {
     run(async () => {
       const r = await ops.write(ctx, args);
       if (!r.changed) return `No change: ${r.node.path} already has this content (version ${r.version}).`;
-      return `${r.created ? "Created" : "Updated"} ${r.node.path} (version ${r.version}).${r.node.mimeType === "text/html" ? ` Open it at ${pagesOrigin(r.node.path.split("/")[1]!)}${r.node.path.slice(r.node.path.indexOf("/", 1))}` : ""}`;
+      return `${r.created ? "Created" : "Updated"} ${r.node.path} (version ${r.version}).${r.pageUrl ? ` The user can open the page at ${r.pageUrl}` : ""}`;
     }),
   );
 

@@ -12,6 +12,7 @@
     "zod": "^4.6.7",
     "@cw/auth": "workspace:*",
     "@cw/config": "workspace:*",
-    "@cw/db": "workspace:*"
+    "@cw/db": "workspace:*",
+    "@cw/pages": "workspace:*"
   }
 }

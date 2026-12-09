@@ -516,6 +516,9 @@ importers:
       '@cw/fs':
         specifier: workspace:*
         version: link:../fs
+      '@cw/pages':
+        specifier: workspace:*
+        version: link:../pages
       '@cw/sqlite':
         specifier: workspace:*
         version: link:../sqlite
@@ -528,9 +531,15 @@ importers:
 
   packages/pages:
     dependencies:
+      '@cw/auth':
+        specifier: workspace:*
+        version: link:../auth
       '@cw/config':
         specifier: workspace:*
         version: link:../config
+      '@cw/db':
+        specifier: workspace:*
+        version: link:../db
       '@cw/fs':
         specifier: workspace:*
         version: link:../fs
