@@ -70,6 +70,7 @@ All code, comments, docs and commit messages are in English.
 docker compose up -d     # Postgres :5442, S3 (RustFS) :9100
 pnpm install
 pnpm dev                 # migrate, then server :4100, worker, runner :4200, web :4000
+pnpm seed:examples <handle>   # copy /system/examples into /<handle>/examples (guestbook shared everyone:use)
 pnpm test                # vitest against a fresh cw_test database
 pnpm typecheck
 ```

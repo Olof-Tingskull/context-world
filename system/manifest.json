@@ -22,6 +22,8 @@
     "/system/examples/notes/server/index.ts": "Notes server functions: list, add, toggle, remove (ctx.me.db)",
     "/system/examples/notes/public/index.html": "Notes frontend using sys.js and sys.login",
     "/system/examples/three-demo/index.html": "Three.js page: import map from a CDN, config inlined from config.json",
-    "/system/examples/three-demo/config.json": "Settings for the Three.js demo, read as a data block"
+    "/system/examples/three-demo/config.json": "Settings for the Three.js demo, read as a data block",
+    "/system/docs/README.md": "Start here: what is in /system and habits that work well in context-world",
+    "/system/docs/building-apps.md": "How to build pages (fs: references, data blocks, CDNs) and apps (app.json, server functions, ctx, sys.js, sharing)"
   }
 }

@@ -73,7 +73,9 @@ export async function ensureSystemTree(sourceDir: string, db: Db = getDb()): Pro
       await mkdir(systemActor, p, manifest.folders?.[p] ?? `System folder ${p}`, { via: "system" }, db);
     } else files.push(full);
   }
-  files.sort((a, b) => (rel(a) === META_SCHEMA_PATH ? -1 : rel(b) === META_SCHEMA_PATH ? 1 : a.localeCompare(b)));
+  // Schemas before the files that declare them: the meta-schema, then the other schemas, then everything else.
+  const rank = (full: string) => (rel(full) === META_SCHEMA_PATH ? 0 : rel(full).startsWith("/system/schemas/") ? 1 : 2);
+  files.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   const written: string[] = [];
   for (const full of files) {
     const p = rel(full);
