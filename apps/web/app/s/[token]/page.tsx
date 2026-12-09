@@ -6,6 +6,7 @@ import { Suspense, useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { api, ApiError, formatBytes, type ListEntry, type NodeInfo, type ReadResult } from "@/lib/api";
+import { EntryIcon } from "@/components/Icons";
 
 interface Shared {
   root: string;
@@ -66,7 +67,9 @@ function Viewer() {
               const href = isPage ? `${data.pagesBase}${rel(data.base, e.path)}` : here(e.path);
               return (
                 <li key={e.path} className="flex items-baseline gap-3 p-2">
-                  <span className="w-5 text-stone-400">{e.kind === "folder" ? "▸" : "·"}</span>
+                  <span className="self-center">
+                    <EntryIcon entry={e} />
+                  </span>
                   {isPage ? (
                     <a href={href} className="font-medium hover:underline" rel="noreferrer">
                       {e.name}

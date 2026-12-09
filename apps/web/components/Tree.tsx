@@ -2,20 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, type ListEntry } from "@/lib/api";
-
-function icon(e: ListEntry, open: boolean): string {
-  if (e.kind === "folder") return e.app ? "▣" : open ? "▾" : "▸";
-  switch (e.fileKind) {
-    case "pdf":
-      return "📄";
-    case "image":
-      return "🖼";
-    case "sqlite":
-      return "🗄";
-    default:
-      return e.name.endsWith(".html") ? "🌐" : "·";
-  }
-}
+import { ChevronIcon, EntryIcon } from "./Icons";
 
 function Node({ entry, selected, depth, refreshKey }: { entry: ListEntry; selected: string; depth: number; refreshKey: number }) {
   const isAncestor = selected.toLowerCase() === entry.path.toLowerCase() || selected.toLowerCase().startsWith(entry.path.toLowerCase() + "/");
@@ -41,10 +28,15 @@ function Node({ entry, selected, depth, refreshKey }: { entry: ListEntry; select
   const isSel = selected.toLowerCase() === entry.path.toLowerCase();
   return (
     <div>
-      <div className={`flex items-center gap-1 rounded px-1 py-0.5 text-sm ${isSel ? "bg-stone-200 font-medium" : "hover:bg-stone-100"}`} style={{ paddingLeft: depth * 12 + 4 }}>
-        <button className="w-4 shrink-0 text-center text-xs text-stone-500" onClick={() => canOpen && setOpen(!open)} aria-label="toggle">
-          {icon(entry, open)}
-        </button>
+      <div className={`flex items-center gap-1.5 rounded px-1 py-0.5 text-sm ${isSel ? "bg-stone-200 font-medium" : "hover:bg-stone-100"}`} style={{ paddingLeft: depth * 12 + 4 }}>
+        {canOpen ? (
+          <button className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-stone-400 hover:bg-stone-200 hover:text-stone-700" onClick={() => setOpen(!open)} aria-label={open ? "Collapse" : "Expand"}>
+            <ChevronIcon open={open} />
+          </button>
+        ) : (
+          <span className="w-4 shrink-0" />
+        )}
+        <EntryIcon entry={entry} />
         <Link href={`/f${entry.path}`} className={`truncate ${entry.access === "none" ? "text-stone-400" : ""}`} title={entry.purpose}>
           {entry.name}
         </Link>

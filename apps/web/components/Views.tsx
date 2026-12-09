@@ -6,6 +6,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { api, formatBytes, type Info, type ListEntry, rawUrl, type ReadResult } from "@/lib/api";
 import { errorText, Modal, PromptDialog, ShareDialog } from "./Dialogs";
+import { EntryIcon } from "./Icons";
 
 export function parentOf(path: string): string {
   const i = path.lastIndexOf("/");
@@ -134,11 +135,15 @@ export function FolderView({ path, info, onChanged }: { path: string; info: Info
             {entries.map((e) => (
               <tr key={e.path} className="border-b border-stone-100 hover:bg-stone-50">
                 <td className="py-1.5 pr-3">
-                  <Link className="hover:underline" href={`/f${e.path}`}>
-                    {e.name}
-                    {e.kind === "folder" ? "/" : ""}
-                  </Link>
-                  {e.app && <span className="ml-2 rounded bg-stone-200 px-1 text-[10px] uppercase">app {e.app.status}</span>}
+                  <span className="flex items-center gap-2">
+                    <EntryIcon entry={e} />
+                    <Link className="hover:underline" href={`/f${e.path}`}>
+                      {e.name}
+                    </Link>
+                    {e.app && (
+                      <span className={`rounded px-1 text-[10px] uppercase ${e.app.status === "error" ? "bg-red-100 text-red-700" : "bg-violet-100 text-violet-700"}`}>app {e.app.status}</span>
+                    )}
+                  </span>
                 </td>
                 <td className="py-1.5 pr-3 text-stone-600">{e.purpose}</td>
                 <td className="whitespace-nowrap py-1.5 pr-3 text-stone-500">{e.kind === "file" ? `${formatBytes(e.bytes)} · v${e.version}` : ""}</td>
