@@ -12,6 +12,7 @@
     "@cw/ai": "workspace:*",
     "@cw/apps": "workspace:*",
     "@cw/auth": "workspace:*",
+    "@cw/chat": "workspace:*",
     "@cw/config": "workspace:*",
     "@cw/controllers": "workspace:*",
     "@cw/db": "workspace:*",

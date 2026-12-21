@@ -116,6 +116,13 @@ export const CodeIcon = ui(<path d="m8 8-4 4 4 4M16 8l4 4-4 4" />);
 export const EyeIcon = ui(<><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>);
 export const PlayIcon = ui(<path d="M7 5v14l11-7z" />);
 export const TagIcon = ui(<><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z" /><path d="M7.5 7.5h.01" /></>);
+export const ChatIcon = ui(<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5z" />);
+export const SendIcon = ui(<path d="M12 19V5M6 11l6-6 6 6" />);
+export const StopIcon = ui(<rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" />);
+export const SparkIcon = ui(<path d="M12 3c.6 4.8 3.2 7.4 8 8-4.8.6-7.4 3.2-8 8-.6-4.8-3.2-7.4-8-8 4.8-.6 7.4-3.2 8-8z" fill="currentColor" fillOpacity={0.2} />);
+export const BrainIcon = ui(<><path d="M9 4a3 3 0 0 0-3 3v.5A3 3 0 0 0 4 10.5a3 3 0 0 0 1 2.2A3 3 0 0 0 7 18a3 3 0 0 0 5 1.5V5.5A3 3 0 0 0 9 4z" /><path d="M15 4a3 3 0 0 1 3 3v.5a3 3 0 0 1 2 3 3 3 0 0 1-1 2.2A3 3 0 0 1 17 18a3 3 0 0 1-5 1.5" /></>);
+export const WrenchIcon = ui(<path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17l3 3 5.2-5.2a4 4 0 0 0 5.3-5.3l-2.5 2.5-2.5-.5-.5-2.5z" />);
+export const ChevronDownIcon = ui(<path d="m6 9 6 6 6-6" />);
 export const PlugIcon = ui(<><path d="M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0z" /><path d="M12 17v5" /></>);
 
 const CODE_EXT = /\.(ts|tsx|js|mjs|cjs|jsx|json|css|scss|py|sh|sql|yaml|yml|toml|xml|svg)$/i;

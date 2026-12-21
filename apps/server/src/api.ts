@@ -10,6 +10,7 @@ import { errorResponse } from "./http";
 import { registerUploadRoutes } from "./upload";
 import { registerSessionRoutes } from "./sessions";
 import { registerShareRoutes } from "./share";
+import { registerChatRoutes } from "./chat";
 import { readerPageUrl } from "@cw/pages";
 
 export const api = new Hono<Vars>();
@@ -139,3 +140,4 @@ api.get("/page-session", async (c) => {
 registerUploadRoutes(api);
 registerShareRoutes(api);
 registerSessionRoutes(api);
+registerChatRoutes(api);

@@ -53,6 +53,9 @@ const schema = z.object({
   AUTH_DEV_LOGIN: bool,
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_MODEL_CHEAP: z.string().default("gpt-5.4-mini"),
+  /** AI chat: the installed Claude Code and Antigravity CLIs (found on PATH and common install folders when unset). They use their own sign-in. */
+  CHAT_CLAUDE_BIN: z.string().optional(),
+  CHAT_AGY_BIN: z.string().optional(),
   /** Local data volume: open SQLite files, model call log. */
   DATA_DIR: z.string().default(".data"),
 });

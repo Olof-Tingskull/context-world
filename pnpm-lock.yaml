@@ -242,6 +242,9 @@ importers:
       '@cw/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@cw/chat':
+        specifier: workspace:*
+        version: link:../../packages/chat
       '@cw/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -417,6 +420,30 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+
+  packages/chat:
+    dependencies:
+      '@cw/auth':
+        specifier: workspace:*
+        version: link:../auth
+      '@cw/config':
+        specifier: workspace:*
+        version: link:../config
+      '@cw/db':
+        specifier: workspace:*
+        version: link:../db
+      '@cw/fs':
+        specifier: workspace:*
+        version: link:../fs
+      '@cw/mcp':
+        specifier: workspace:*
+        version: link:../mcp
+      '@hono/node-server':
+        specifier: ^2.1.11
+        version: 2.1.11(hono@5.0.0)
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@types/better-sqlite3@7.6.13)(@types/pg@8.23.1)(better-sqlite3@13.2.0)(kysely@0.29.9)(pg@8.23.1)
 
   packages/config:
     dependencies:

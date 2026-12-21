@@ -1,0 +1,17 @@
+{
+  "name": "@cw/chat",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@cw/auth": "workspace:*",
+    "@cw/config": "workspace:*",
+    "@cw/db": "workspace:*",
+    "@cw/fs": "workspace:*",
+    "@cw/mcp": "workspace:*",
+    "@hono/node-server": "^2.1.11",
+    "drizzle-orm": "^0.45.4"
+  }
+}
