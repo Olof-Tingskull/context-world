@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, type ListEntry } from "@/lib/api";
 import { ChevronIcon, EntryIcon } from "./Icons";
+import { Skeleton } from "./ui";
 
 function Node({ entry, selected, depth, refreshKey }: { entry: ListEntry; selected: string; depth: number; refreshKey: number }) {
   const isAncestor = selected.toLowerCase() === entry.path.toLowerCase() || selected.toLowerCase().startsWith(entry.path.toLowerCase() + "/");
@@ -28,21 +29,30 @@ function Node({ entry, selected, depth, refreshKey }: { entry: ListEntry; select
   const isSel = selected.toLowerCase() === entry.path.toLowerCase();
   return (
     <div>
-      <div className={`flex items-center gap-1.5 rounded px-1 py-0.5 text-sm ${isSel ? "bg-stone-200 font-medium" : "hover:bg-stone-100"}`} style={{ paddingLeft: depth * 12 + 4 }}>
+      <div
+        className={`group flex h-7 items-center gap-1.5 rounded-md pr-2 text-[13px] ${isSel ? "bg-white font-medium text-stone-900 shadow-xs ring-1 ring-stone-200" : "text-stone-700 hover:bg-stone-200/60"}`}
+        style={{ paddingLeft: depth * 14 + 4 }}
+      >
         {canOpen ? (
-          <button className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-stone-400 hover:bg-stone-200 hover:text-stone-700" onClick={() => setOpen(!open)} aria-label={open ? "Collapse" : "Expand"}>
+          <button className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-stone-400 hover:bg-stone-200 hover:text-stone-700" onClick={() => setOpen(!open)} aria-label={open ? "Collapse" : "Expand"} aria-expanded={open}>
             <ChevronIcon open={open} />
           </button>
         ) : (
-          <span className="w-4 shrink-0" />
+          <span className="w-5 shrink-0" />
         )}
-        <EntryIcon entry={entry} />
-        <Link href={`/f${entry.path}`} className={`truncate ${entry.access === "none" ? "text-stone-400" : ""}`} title={entry.purpose}>
-          {entry.name}
+        <Link href={`/f${entry.path}`} className={`flex min-w-0 flex-1 items-center gap-1.5 self-stretch ${entry.access === "none" ? "text-stone-400" : ""}`} title={entry.purpose || entry.name}>
+          <EntryIcon entry={entry} />
+          <span className="truncate">{entry.name}</span>
         </Link>
-        {entry.access !== "owner" && entry.access !== "none" && <span className="ml-auto shrink-0 text-[10px] uppercase text-stone-400">{entry.access}</span>}
+        {entry.access !== "owner" && entry.access !== "none" && <span className="ml-auto shrink-0 rounded px-1 text-[10px] font-medium tracking-wide text-stone-400 uppercase">{entry.access}</span>}
       </div>
-      {open && children && children.map((c) => <Node key={c.path} entry={c} selected={selected} depth={depth + 1} refreshKey={refreshKey} />)}
+      {open && children && children.length > 0 && (
+        <div className="mt-px flex flex-col gap-px">
+          {children.map((c) => (
+            <Node key={c.path} entry={c} selected={selected} depth={depth + 1} refreshKey={refreshKey} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -52,9 +62,16 @@ export function Tree({ selected, refreshKey }: { selected: string; refreshKey: n
   useEffect(() => {
     api.get<{ entries: ListEntry[] }>("/fs/list", { path: "/", depth: 1 }).then((r) => setRoots(r.entries));
   }, [refreshKey]);
-  if (!roots) return <div className="p-2 text-sm text-stone-400">Loading…</div>;
+  if (!roots)
+    return (
+      <div className="flex flex-col gap-2 px-2 py-1" aria-label="Loading">
+        {[70, 55, 62, 48].map((w, i) => (
+          <Skeleton key={i} className="h-4" style={{ width: `${w}%` }} />
+        ))}
+      </div>
+    );
   return (
-    <div className="py-1">
+    <div className="flex flex-col gap-px">
       {roots.map((r) => (
         <Node key={r.path} entry={r} selected={selected} depth={0} refreshKey={refreshKey} />
       ))}

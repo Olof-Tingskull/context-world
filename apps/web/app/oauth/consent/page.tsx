@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { Alert, AuthCard, Badge, Spinner } from "@/components/ui";
 
 /** OAuth consent for MCP clients (e.g. Claude Code) asking to act as you. */
 export default function OAuthConsent() {
@@ -31,21 +32,29 @@ export default function OAuthConsent() {
   }
 
   return (
-    <main className="mx-auto mt-24 max-w-md rounded-lg border border-stone-200 bg-white p-8 shadow-sm">
-      <h1 className="text-xl font-semibold">Connect {client?.name ?? "an AI client"}?</h1>
+    <AuthCard>
+      <h1 className="text-xl font-semibold tracking-tight">Connect {client?.name ?? "an AI client"}?</h1>
       <p className="mt-3 text-sm text-stone-600">
         It will be able to list, read, search, write and share files in context-world as you, with your permissions. You can revoke access by logging out of all sessions.
       </p>
-      {scopes.length > 0 && <p className="mt-2 text-xs text-stone-500">Scopes: {scopes.join(", ")}</p>}
-      {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
+      {scopes.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {scopes.map((s) => (
+            <Badge key={s} className="font-mono">
+              {s}
+            </Badge>
+          ))}
+        </div>
+      )}
+      {error && <Alert className="mt-4">{error}</Alert>}
       <div className="mt-6 flex gap-2">
-        <button className="btn-primary" disabled={busy} onClick={() => decide(true)}>
-          Allow
+        <button className="btn-primary h-9 flex-1" disabled={busy} onClick={() => decide(true)}>
+          {busy && <Spinner className="h-3.5 w-3.5" />} Allow
         </button>
-        <button className="btn" disabled={busy} onClick={() => decide(false)}>
+        <button className="btn h-9 flex-1" disabled={busy} onClick={() => decide(false)}>
           Deny
         </button>
       </div>
-    </main>
+    </AuthCard>
   );
 }

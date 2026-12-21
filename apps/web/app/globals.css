@@ -1,24 +1,77 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+}
+
 :root {
   color-scheme: light;
 }
+html,
 body {
-  @apply bg-stone-50 text-stone-900 antialiased;
+  @apply h-full;
 }
-.prose-cw h1 { @apply text-2xl font-semibold mt-4 mb-2; }
-.prose-cw h2 { @apply text-xl font-semibold mt-4 mb-2; }
-.prose-cw h3 { @apply text-lg font-semibold mt-3 mb-1; }
-.prose-cw p { @apply my-2 leading-relaxed; }
-.prose-cw ul { @apply list-disc pl-6 my-2; }
-.prose-cw ol { @apply list-decimal pl-6 my-2; }
-.prose-cw code { @apply bg-stone-100 px-1 rounded text-[0.9em]; }
-.prose-cw pre { @apply bg-stone-100 p-3 rounded overflow-auto my-3 text-sm; }
-.prose-cw pre code { @apply bg-transparent p-0; }
-.prose-cw a { @apply text-blue-700 underline; }
-.prose-cw table { @apply border-collapse my-3; }
-.prose-cw th, .prose-cw td { @apply border border-stone-300 px-2 py-1; }
-.prose-cw blockquote { @apply border-l-4 border-stone-300 pl-3 text-stone-600; }
-.btn { @apply inline-flex items-center gap-1 rounded border border-stone-300 bg-white px-2.5 py-1 text-sm hover:bg-stone-100 disabled:opacity-50; }
-.btn-primary { @apply inline-flex items-center gap-1 rounded bg-stone-900 px-3 py-1.5 text-sm text-white hover:bg-stone-700 disabled:opacity-50; }
-.input { @apply rounded border border-stone-300 bg-white px-2 py-1 text-sm outline-none focus:border-stone-500; }
+body {
+  @apply bg-stone-50 text-[15px] text-stone-900 antialiased;
+}
+::selection {
+  @apply bg-indigo-100;
+}
+:focus-visible {
+  @apply outline-2 outline-offset-2 outline-indigo-500;
+}
+
+/* Rendered markdown */
+.prose-cw {
+  @apply text-[15px] leading-7 text-stone-800;
+}
+.prose-cw > :first-child { @apply mt-0; }
+.prose-cw h1 { @apply mt-8 mb-3 text-2xl font-semibold tracking-tight text-stone-900; }
+.prose-cw h2 { @apply mt-8 mb-2 border-b border-stone-200 pb-1 text-xl font-semibold tracking-tight text-stone-900; }
+.prose-cw h3 { @apply mt-6 mb-2 text-lg font-semibold text-stone-900; }
+.prose-cw p { @apply my-3; }
+.prose-cw ul { @apply my-3 list-disc pl-6; }
+.prose-cw ol { @apply my-3 list-decimal pl-6; }
+.prose-cw li { @apply my-1; }
+.prose-cw code { @apply rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[0.85em]; }
+.prose-cw pre { @apply my-4 overflow-auto rounded-lg bg-stone-900 p-4 text-sm leading-6 text-stone-100; }
+.prose-cw pre code { @apply bg-transparent p-0 text-inherit; }
+.prose-cw a { @apply text-indigo-700 underline decoration-indigo-300 underline-offset-2 hover:decoration-indigo-700; }
+.prose-cw table { @apply my-4 border-collapse text-sm; }
+.prose-cw th { @apply border border-stone-200 bg-stone-50 px-3 py-1.5 text-left font-medium; }
+.prose-cw td { @apply border border-stone-200 px-3 py-1.5; }
+.prose-cw blockquote { @apply my-4 border-l-4 border-stone-200 pl-4 text-stone-600; }
+.prose-cw hr { @apply my-6 border-stone-200; }
+.prose-cw img { @apply max-w-full rounded-lg; }
+
+/* Controls */
+@layer components {
+  .btn {
+    @apply inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-stone-200 bg-white px-3 text-[13px] font-medium whitespace-nowrap text-stone-700 shadow-xs transition-colors hover:border-stone-300 hover:bg-stone-50 hover:text-stone-900 disabled:pointer-events-none disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md bg-stone-900 px-3 text-[13px] font-medium whitespace-nowrap text-white shadow-xs transition-colors hover:bg-stone-700 disabled:pointer-events-none disabled:opacity-40;
+  }
+  .btn-ghost {
+    @apply inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium whitespace-nowrap text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900 disabled:pointer-events-none disabled:opacity-50;
+  }
+  .btn-danger {
+    @apply text-red-700 hover:border-red-200 hover:bg-red-50 hover:text-red-800;
+  }
+  .btn-icon {
+    @apply inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-900;
+  }
+  .input {
+    @apply h-8 rounded-md border border-stone-200 bg-white px-2.5 text-sm text-stone-900 shadow-xs transition-colors outline-none placeholder:text-stone-400 focus:border-indigo-400 focus:ring-3 focus:ring-indigo-100;
+  }
+  .card {
+    @apply rounded-xl border border-stone-200 bg-white shadow-xs;
+  }
+  .label {
+    @apply text-[11px] font-semibold tracking-wider text-stone-500 uppercase;
+  }
+  .kbd {
+    @apply rounded border border-stone-200 bg-stone-50 px-1.5 font-mono text-[11px] text-stone-500;
+  }
+}

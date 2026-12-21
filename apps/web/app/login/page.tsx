@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { api, type Me } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
+import { Alert, AuthCard, Badge, Skeleton } from "@/components/ui";
 
 function returnTo(): string {
   const r = new URLSearchParams(window.location.search).get("return");
@@ -40,42 +41,56 @@ export default function Login() {
     finish(res.data);
   }
 
+  const hasSocial = !!me && (me.providers.includes("google") || me.providers.includes("github"));
   return (
-    <main className="mx-auto mt-24 max-w-sm rounded-lg border border-stone-200 bg-white p-8 shadow-sm">
-      <h1 className="text-2xl font-semibold">context-world</h1>
+    <AuthCard>
+      <h1 className="text-xl font-semibold tracking-tight">{isOAuth ? "Log in to connect" : "Welcome"}</h1>
       <p className="mt-1 text-sm text-stone-600">{isOAuth ? "Log in to connect your AI client." : "A shared file tree for people and AI agents."}</p>
-      {me?.user && !isOAuth && (
-        <p className="mt-4 text-sm">
-          You are logged in as {me.user.name}. <a className="underline" href="/">Continue</a>
-        </p>
+      {!me && (
+        <div className="mt-6 flex flex-col gap-2">
+          <Skeleton className="h-9 w-full" />
+          <Skeleton className="h-9 w-full" />
+        </div>
       )}
-      <div className="mt-6 flex flex-col gap-2">
-        {me?.providers.includes("google") && (
-          <button className="btn justify-center py-2" onClick={() => social("google")}>
-            Continue with Google
-          </button>
-        )}
-        {me?.providers.includes("github") && (
-          <button className="btn justify-center py-2" onClick={() => social("github")}>
-            Continue with GitHub
-          </button>
-        )}
-        {me && me.providers.length === 0 && !me.devLogin && (
-          <p className="text-sm text-red-700">No login providers are configured. Set GOOGLE_* or GITHUB_* in .env.</p>
-        )}
-      </div>
-      {me?.devLogin && (
-        <form onSubmit={dev} className="mt-6 border-t border-stone-200 pt-4">
-          <div className="text-xs uppercase tracking-wide text-stone-500">Dev login (local only)</div>
-          <div className="mt-2 flex gap-2">
-            <input className="input flex-1" placeholder="name, e.g. olof" value={devName} onChange={(e) => setDevName(e.target.value)} />
-            <button className="btn-primary" disabled={!devName.trim()}>
-              Log in
+      {me?.user && !isOAuth && (
+        <Alert tone="info" className="mt-5">
+          You are logged in as {me.user.name}.{" "}
+          <a className="font-medium underline" href="/">
+            Continue
+          </a>
+        </Alert>
+      )}
+      {hasSocial && (
+        <div className="mt-6 flex flex-col gap-2">
+          {me?.providers.includes("google") && (
+            <button className="btn h-10 w-full text-sm" onClick={() => social("google")}>
+              Continue with Google
             </button>
-          </div>
+          )}
+          {me?.providers.includes("github") && (
+            <button className="btn h-10 w-full text-sm" onClick={() => social("github")}>
+              Continue with GitHub
+            </button>
+          )}
+        </div>
+      )}
+      {me && me.providers.length === 0 && !me.devLogin && <Alert className="mt-6">No login providers are configured. Set GOOGLE_* or GITHUB_* in .env.</Alert>}
+      {me?.devLogin && (
+        <form onSubmit={dev} className={hasSocial ? "mt-6 border-t border-stone-200 pt-5" : "mt-6"}>
+          <label className="flex flex-col gap-1.5">
+            <span className="flex items-center gap-2 text-sm font-medium text-stone-700">
+              Dev login <Badge tone="amber">local only</Badge>
+            </span>
+            <div className="flex gap-2">
+              <input className="input h-9 flex-1" placeholder="Name, e.g. olof" value={devName} onChange={(e) => setDevName(e.target.value)} autoFocus />
+              <button className="btn-primary h-9" disabled={!devName.trim()}>
+                Log in
+              </button>
+            </div>
+          </label>
         </form>
       )}
-      {error && <p className="mt-4 text-sm text-red-700">{error}</p>}
-    </main>
+      {error && <Alert className="mt-4">{error}</Alert>}
+    </AuthCard>
   );
 }
