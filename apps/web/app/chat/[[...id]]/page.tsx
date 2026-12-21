@@ -3,7 +3,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Composer, MessageList, ModelPicker, type Selection } from "@/components/Chat";
-import { SparkIcon } from "@/components/Icons";
+import { ChatStarters } from "@/components/ChatStarters";
 import { Alert, Skeleton } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { applyEvent, type Chat, type ChatEvent, type Message, type ProviderInfo } from "@/lib/chat";
@@ -35,7 +35,7 @@ export default function ChatPage() {
   const router = useRouter();
   const params = useParams<{ id?: string[] }>();
   const chatId = params.id?.[0] ?? null;
-  const { reloadChats, catalog } = useChatShell();
+  const { me, reloadChats, catalog } = useChatShell();
   const [chat, setChat] = useState<Chat | null>(null);
   const [messages, setMessages] = useState<Message[] | null>(chatId ? null : []);
   const [sel, setSel] = useState<Selection | null>(null);
@@ -179,6 +179,7 @@ export default function ChatPage() {
   const picker = sel ? <ModelPicker catalog={catalog} sel={sel} onChange={setSel} providerLocked={providerLocked} /> : <Skeleton className="h-6 w-48" />;
   const empty = messages !== null && messages.length === 0;
   const unavailable = catalog && sel ? catalog.find((p) => p.id === sel.provider) : null;
+  const canSend = !!sel?.model && (unavailable ? unavailable.available : true);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -195,7 +196,7 @@ export default function ChatPage() {
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}
       >
-        <div className={`mx-auto w-full max-w-3xl px-4 sm:px-6 ${empty ? "flex h-full flex-col justify-center pb-24" : "py-6"}`}>
+        <div className={`mx-auto w-full max-w-3xl px-4 sm:px-6 ${empty ? "flex min-h-full flex-col justify-center py-8 sm:pb-24" : "py-6"}`}>
           {messages === null ? (
             <div className="flex flex-col gap-6">
               <Skeleton className="ml-auto h-10 w-2/3 rounded-2xl" />
@@ -206,15 +207,7 @@ export default function ChatPage() {
               </div>
             </div>
           ) : empty ? (
-            <div className="text-center">
-              <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-stone-100 text-stone-500">
-                <SparkIcon className="h-6 w-6" />
-              </span>
-              <h2 className="text-2xl font-semibold tracking-tight">What can I help with?</h2>
-              <p className="mx-auto mt-2 max-w-md text-sm text-stone-500">
-                Claude and Gemini run on your own subscriptions. They can read, search and change the files in your tree, as you.
-              </p>
-            </div>
+            <ChatStarters handle={me.user!.handle!} name={me.user!.name} onPick={send} disabled={!canSend} />
           ) : (
             <MessageList messages={messages} modelName={modelName} />
           )}
@@ -228,7 +221,7 @@ export default function ChatPage() {
               {unavailable.error}
             </Alert>
           )}
-          <Composer running={running} disabled={!sel?.model || (unavailable ? !unavailable.available : false)} onSend={send} onStop={stop} picker={picker} autoFocus />
+          <Composer running={running} disabled={!canSend} onSend={send} onStop={stop} picker={picker} autoFocus />
           <p className="mt-1.5 text-center text-[11px] text-stone-400">Runs through the Claude Code and Antigravity CLIs on the server, signed in with your own accounts.</p>
         </div>
       </div>
