@@ -119,7 +119,7 @@ export function CopyButton({ text, label = "Copy", className = "btn" }: { text: 
 }
 
 /** A "more actions" dropdown. Items close the menu when clicked. */
-export function Menu({ items, label = "More actions" }: { items: { label: string; icon?: ReactNode; onClick: () => void; danger?: boolean }[]; label?: string }) {
+export function Menu({ items, label = "More actions" }: { items: { key?: string; label: string; icon?: ReactNode; onClick: () => void; danger?: boolean }[]; label?: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -140,10 +140,10 @@ export function Menu({ items, label = "More actions" }: { items: { label: string
         <MoreIcon />
       </button>
       {open && (
-        <div className="absolute right-0 z-30 mt-1 min-w-44 rounded-lg border border-stone-200 bg-white p-1 shadow-lg" role="menu">
+        <div className="absolute right-0 z-30 mt-1 w-max max-w-72 min-w-44 rounded-lg border border-stone-200 bg-white p-1 shadow-lg" role="menu">
           {items.map((it) => (
             <button
-              key={it.label}
+              key={it.key ?? it.label}
               role="menuitem"
               className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm ${it.danger ? "text-red-700 hover:bg-red-50" : "text-stone-700 hover:bg-stone-100"}`}
               onClick={() => {
@@ -152,7 +152,7 @@ export function Menu({ items, label = "More actions" }: { items: { label: string
               }}
             >
               {it.icon}
-              {it.label}
+              <span className="truncate">{it.label}</span>
             </button>
           ))}
         </div>

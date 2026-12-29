@@ -1,6 +1,6 @@
 import path from "node:path";
 import { ensureSystemUser, ensureUserRoots } from "@cw/auth";
-import { domainHost, env, repoRoot } from "@cw/config";
+import { env, originKind, repoRoot } from "@cw/config";
 import { ensureSystemTree } from "@cw/fs";
 import { ensureBucket } from "@cw/storage";
 import { serve } from "@hono/node-server";
@@ -16,14 +16,15 @@ if (written.length) console.log(`[server] synced ${written.length} system files`
 await ensureUserRoots();
 await startup();
 
-const pagesHost = domainHost(env.PAGES_DOMAIN);
-const appsHost = domainHost(env.APPS_DOMAIN);
-
 /** Routes by Host: pages and apps each live on their own origins; everything else is the main origin. */
 function route(req: Request): Response | Promise<Response> {
-  const host = (req.headers.get("host") ?? "").split(":")[0]!.toLowerCase();
-  if (host.endsWith(`.${pagesHost}`)) return pagesApp.fetch(req);
-  if (host.endsWith(`.${appsHost}`)) return appsApp.fetch(req);
+  if (env.ORIGIN_SCHEME === "https" && req.headers.get("x-forwarded-proto") === "http") {
+    const url = new URL(req.url);
+    return Response.redirect(`https://${req.headers.get("host")}${url.pathname}${url.search}`, 308);
+  }
+  const kind = originKind(req.headers.get("host") ?? "");
+  if (kind === "pages") return pagesApp.fetch(req);
+  if (kind === "apps") return appsApp.fetch(req);
   return mainApp.fetch(req);
 }
 

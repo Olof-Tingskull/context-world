@@ -35,5 +35,6 @@ export function tooMany(c: Context, what: string): Response {
 }
 
 export function clientIp(c: Context): string {
-  return c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || c.req.header("x-real-ip") || "local";
+  // Behind the Cloudflare tunnel only cf-connecting-ip is set by Cloudflare; the first x-forwarded-for entry can be forged.
+  return c.req.header("cf-connecting-ip") || c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || c.req.header("x-real-ip") || "local";
 }

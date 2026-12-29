@@ -4,12 +4,62 @@
   "title": "App manifest",
   "description": "A folder containing an app.json with \"$schema\": \"sys:app@1\" is an app. Frontend in public/ (entry public/index.html), optional server code in server/index.ts (every export is callable with sys.call), shared data in data/. The app controller bundles server/ and serves the app on its own origin. See /system/docs/building-apps.md.",
   "type": "object",
-  "required": ["$schema", "name"],
+  "required": [
+    "$schema",
+    "name"
+  ],
   "properties": {
-    "$schema": { "const": "sys:app@1" },
-    "name": { "type": "string", "minLength": 1, "maxLength": 80, "description": "Display name shown to users." },
-    "description": { "type": "string", "maxLength": 500 },
-    "icon": { "type": "string", "maxLength": 8, "description": "Optional emoji." }
+    "$schema": {
+      "const": "sys:app@1"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "description": "Display name shown to users."
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "icon": {
+      "type": "string",
+      "maxLength": 8,
+      "description": "Optional emoji."
+    },
+    "api": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,63}$"
+      },
+      "uniqueItems": true,
+      "maxItems": 50,
+      "description": "Exported server functions that programs outside context-world may call with a service key: POST <app url>/__api/<function>. Everything else stays closed to them."
+    },
+    "files": {
+      "type": "object",
+      "description": "Lets the app receive files (sys.upload, or POST <app url>/__files with a service key). Files are kept in data/files/ and the handler is called once per file.",
+      "required": [
+        "handler"
+      ],
+      "properties": {
+        "handler": {
+          "type": "string",
+          "description": "Exported server function called as handler(file, ctx) for each file."
+        },
+        "prompt": {
+          "type": "string",
+          "maxLength": 8000,
+          "description": "What to read out of images and PDFs."
+        },
+        "schema": {
+          "type": "object",
+          "description": "JSON Schema for the reading of an image or PDF, passed to the handler as file.data. Every object needs additionalProperties: false and all its properties in required (use a null type for optional values)."
+        }
+      },
+      "additionalProperties": false
+    }
   },
   "additionalProperties": false
 }

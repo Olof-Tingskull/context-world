@@ -22,6 +22,27 @@
       "when": 1797849224580,
       "tag": "0002_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798114709107,
+      "tag": "0003_app_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798469065943,
+      "tag": "0004_notify",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798480804561,
+      "tag": "0005_backup",
+      "breakpoints": true
     }
   ]
 }

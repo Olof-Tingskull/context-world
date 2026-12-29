@@ -1,0 +1,12 @@
+**/node_modules
+**/.next
+**/*.tsbuildinfo
+**/.DS_Store
+.git
+.claude
+.env*
+.data
+compose.prod.yaml
+docker-compose.yml
+deploy
+deploy.sh

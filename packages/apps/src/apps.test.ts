@@ -118,6 +118,21 @@ describe("app origin", () => {
     expect((await req("/../server/index.ts", { cookie: cookieFor(anna.id) })).status).toBe(404);
   });
 
+  it("opens only the manifest and icons to anyone, for home screens", async () => {
+    const w = (path: string, text: string) => writeText(anna.actor, `/anna/apps/Guest Book/public/${path}`, text, "new", { via: "mcp", purpose: "test" });
+    await mkdir(anna.actor, "/anna/apps/Guest Book/public/icons", "Icons", { via: "mcp" });
+    await w("manifest.json", '{"name":"Guestbook"}');
+    await w("icons/icon.svg", "<svg/>");
+    await w("icons/notes.txt", "private");
+    for (const path of ["/manifest.json", "/icons/icon.svg"]) {
+      const res = await req(path);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("cache-control")).toBe("public, max-age=3600");
+    }
+    expect((await req("/icons/missing.png")).status).toBe(404);
+    for (const path of ["/icons/notes.txt", "/icons/", "/icons/..%2findex.html", "/icons/..%2f..%2fserver%2findex.svg", "/index.html"]) expect((await req(path)).status, path).toBe(302);
+  });
+
   it("refuses users without use access until shared, then gives them use but not read", async () => {
     expect((await req("/", { cookie: cookieFor(bob.id) })).status).toBe(403);
     expect((await call("list", {}, cookieFor(bob.id))).status).toBe(403);

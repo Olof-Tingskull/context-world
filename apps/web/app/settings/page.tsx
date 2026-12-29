@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, type Me } from "@/lib/api";
 import { ArrowLeftIcon } from "@/components/Icons";
+import { Notifications } from "@/components/Notifications";
 import { CopyButton, Logo } from "@/components/ui";
 
 function Code({ children }: { children: string }) {
@@ -45,11 +46,12 @@ export default function Settings() {
         </div>
       </header>
       <main className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-8 sm:px-6">
-        <div className="mb-2">
+        <Notifications />
+        <div className="mt-4 mb-2">
           <h1 className="text-2xl font-semibold tracking-tight">Connect Claude</h1>
           <p className="mt-2 text-stone-600">
-            context-world is an MCP server. Claude logs in with OAuth as you ({me?.user?.handle ? `@${me.user.handle}` : "your account"}) and gets the tools list, read, search, grep, write, edit, mkdir, move, remove, info, history, share
-            and query.
+            context-world is an MCP server. Claude logs in with OAuth as you ({me?.user?.handle ? `@${me.user.handle}` : "your account"}) and gets the tools list, read, search, grep, write, edit, mkdir, move, remove, info, history, share,
+            query, notify and reminders.
           </p>
           <div className="mt-4">
             <div className="label mb-1.5">Server URL</div>

@@ -1,5 +1,5 @@
 import { oauthProvider } from "@better-auth/oauth-provider";
-import { env } from "@cw/config";
+import { env, isLocalUrl } from "@cw/config";
 import { getDb, schema } from "@cw/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -13,19 +13,17 @@ export const ISSUER = `${env.PUBLIC_URL}${AUTH_BASE_PATH}`;
 export const MCP_RESOURCE = `${env.PUBLIC_URL}/mcp`;
 export const MCP_SCOPES = ["openid", "profile", "email", "offline_access"];
 
-const socialProviders: Record<string, { clientId: string; clientSecret: string }> = {};
+// With registration closed only accounts that are already linked can log in (see linkGithubAccount).
+const disableSignUp = !env.AUTH_SIGNUP;
+const socialProviders: Record<string, { clientId: string; clientSecret: string; disableSignUp: boolean }> = {};
 if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) {
-  socialProviders.google = { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET };
+  socialProviders.google = { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET, disableSignUp };
 }
 if (env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET) {
-  socialProviders.github = { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET };
+  socialProviders.github = { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET, disableSignUp };
 }
 
 export const enabledProviders = Object.keys(socialProviders);
-
-function isLoopback(url: URL): boolean {
-  return url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]" || url.hostname.endsWith(".localhost");
-}
 
 export const auth = betterAuth({
   appName: "context-world",
@@ -57,7 +55,7 @@ export const auth = betterAuth({
       allowDynamicClientRegistration: true,
       allowUnauthenticatedClientRegistration: true,
       clientRegistrationDefaultApplicationType: "infer",
-      allowInsecureRedirectUri: isLoopback,
+      allowInsecureRedirectUri: (url) => isLocalUrl(url.href),
     }),
     ...(env.AUTH_DEV_LOGIN ? [devLogin()] : []),
   ],

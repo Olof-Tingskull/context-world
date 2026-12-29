@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "tsx watch --clear-screen=false src/index.ts",
     "start": "tsx src/index.ts",
-    "seed:examples": "tsx src/seed-examples.ts"
+    "seed:examples": "tsx src/seed-examples.ts",
+    "install:app": "tsx src/install-app.ts",
+    "link:github": "tsx src/link-github.ts"
   },
   "dependencies": {
     "@better-auth/oauth-provider": "1.7.30",
@@ -19,6 +21,7 @@
     "@cw/extract": "workspace:*",
     "@cw/fs": "workspace:*",
     "@cw/jobs": "workspace:*",
+    "@cw/notify": "workspace:*",
     "@cw/mcp": "workspace:*",
     "@cw/pages": "workspace:*",
     "@cw/sqlite": "workspace:*",

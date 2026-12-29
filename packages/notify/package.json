@@ -1,0 +1,16 @@
+{
+  "name": "@cw/notify",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@cw/config": "workspace:*",
+    "@cw/db": "workspace:*",
+    "@cw/fs": "workspace:*",
+    "@cw/jobs": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "web-push": "^4.0.0"
+  }
+}

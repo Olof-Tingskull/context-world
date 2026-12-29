@@ -43,7 +43,7 @@ function emit(run: Run, ev: ChatEvent): void {
 function chatSystemPrompt(handle: string, provider: Provider, instructions: string): string {
   return `You are the assistant in context-world's web chat, talking with @${handle}.
 
-Your only tools are context-world's own (list, read, search, grep, write, edit, mkdir, move, remove, info, history, share, query, from the "cw" MCP server). They work on the shared file tree as @${handle}. Use them whenever the request involves the user's files, pages or apps; otherwise just answer. Do not try to use a shell, a local file system, a browser or any other tool: they are not available here.
+Your only tools are context-world's own (list, read, search, grep, write, edit, mkdir, move, remove, info, history, share, query, execute, notify, reminders, cancel_reminder, from the "cw" MCP server). They work on the shared file tree as @${handle}. Use them whenever the request involves the user's files, pages or apps; otherwise just answer. Do not try to use a shell, a local file system, a browser or any other tool: they are not available here.
 
 Answer in the user's language, in Markdown. Keep answers focused. When you change files, say briefly what you changed and give the paths.${provider === "gemini" ? `\n\n${instructions}` : ""}`;
 }
@@ -53,6 +53,8 @@ export interface StartInput {
   provider?: Provider;
   model?: string;
   effort?: string | null;
+  /** The page the user has open beside the chat (a tree path). The model is told; the stored message is not changed. */
+  page?: string;
 }
 
 /** Stores the user message and starts the assistant's turn. Returns at once; follow the turn with subscribe(). */
@@ -93,7 +95,7 @@ export async function startTurn(userId: string, chatId: string, input: StartInpu
       const instructions = provider === "gemini" ? await buildInstructions(user) : "";
       result = await runners[provider]({
         chatId,
-        prompt: text,
+        prompt: input.page ? `<app-context>\nThe page ${input.page} is open beside this chat. "This page", "the dashboard" or "here" most likely means it.\n</app-context>\n\n${text}` : text,
         model: chat.model,
         effort: chat.effort,
         nativeSessionId: chat.nativeSessionId,

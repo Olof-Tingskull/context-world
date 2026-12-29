@@ -1,4 +1,5 @@
 import { getUserById } from "@cw/auth";
+import { flushSnapshots } from "@cw/sqlite";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createUser, resetWorld, type TestUser } from "../../../test/helpers";
 import { handleMcpRequest } from "./server";
@@ -37,7 +38,7 @@ describe("MCP server", () => {
     expect(r.result.instructions).toContain("Facts and preferences AI agents should remember about @anna");
     const tools = await rpc(anna, "tools/list", {});
     expect(tools.result.tools.map((t: { name: string }) => t.name).sort()).toEqual(
-      ["edit", "grep", "history", "info", "list", "mkdir", "move", "query", "read", "remove", "search", "share", "write"].sort(),
+      ["cancel_reminder", "edit", "execute", "grep", "history", "info", "list", "mkdir", "move", "notify", "query", "read", "reminders", "remove", "search", "share", "write"].sort(),
     );
   });
 
@@ -75,5 +76,24 @@ describe("MCP server", () => {
     expect(info.acl).toEqual([{ principal: "@bob", principalType: "user", access: "read" }]);
     expect(info.owner).toBe("@anna");
     expect((await call(anna, "share", { path: "/anna/recipes", target: "nobody-here", access: "read" })).text).toContain("No user with handle");
+  });
+
+  it("creates and changes a SQLite database with execute", async () => {
+    const path = "/anna/recipes/todo.sqlite";
+    const ex = (user: TestUser, sql: string, extra: Record<string, unknown> = {}) => call(user, "execute", { path, sql, ...extra });
+    expect((await ex(anna, "create table t (id integer primary key, v text)")).text).toContain("pass purpose");
+    expect((await ex(anna, "create table t (id integer primary key, v text)", { purpose: "Test" })).text).toContain("Created the database");
+    expect((await ex(anna, "insert into t (v) values (?), (?)", { params: ["a", "b"] })).text).toContain("2 row(s) changed");
+    expect((await ex(anna, "update t set v = 'c' where id = 1 returning id, v")).text).toBe('1 row(s) changed.\n[{"id":1,"v":"c"}]');
+    expect((await call(anna, "query", { path, sql: "select v from t order by id" })).text).toContain('[["c"],["b"]]');
+    expect((await ex(anna, "select * from t")).text).toContain("Read with query");
+    expect((await ex(anna, "attach 'x' as y")).isError).toBe(true);
+    // Bob may read the folder (shared above) but not change or create anything in it.
+    expect((await call(bob, "query", { path, sql: "select count(*) from t" })).isError).toBe(false);
+    expect((await ex(bob, "delete from t")).text).toContain("not change it");
+    expect((await call(bob, "execute", { path: "/anna/recipes/new.sqlite", sql: "create table t (id)", purpose: "x" })).isError).toBe(true);
+    expect((await call(anna, "execute", { path: "/anna/appdata/x.sqlite", sql: "create table t (id)", purpose: "x" })).text).toContain("belongs to an app");
+    await flushSnapshots();
+    expect((await call(anna, "read", { path })).text).toContain("table t (2 rows)");
   });
 });

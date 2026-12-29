@@ -5,6 +5,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { api, formatBytes, type Info, type ListEntry, rawUrl, type ReadResult } from "@/lib/api";
+import { AppKeysDialog } from "./AppKeys";
 import { errorText, Modal, PromptDialog, ShareDialog } from "./Dialogs";
 import {
   AppIcon,
@@ -23,6 +24,7 @@ import {
   ShareIcon,
   TagIcon,
   TrashIcon,
+  PlugIcon,
   UploadIcon,
 } from "./Icons";
 import { Alert, Badge, EmptyState, Loading, Menu, relativeTime, Skeleton, Spinner } from "./ui";
@@ -40,6 +42,8 @@ function L({ children }: { children: ReactNode }) {
 function AppPanel({ info }: { info: Info }) {
   const app = info.app!;
   const [busy, setBusy] = useState(false);
+  const [keys, setKeys] = useState(false);
+  const takesData = !!app.api?.length || !!app.files;
   const status = app.status ?? "pending";
   const tone = status === "live" ? "green" : status === "error" ? "red" : "neutral";
   return (
@@ -58,6 +62,11 @@ function AppPanel({ info }: { info: Info }) {
           </div>
           <div className="mt-0.5 text-xs text-stone-500">App{app.version !== undefined ? ` · build ${app.version}` : ""}</div>
         </div>
+        {takesData && info.access === "owner" && app.url && (
+          <button className="btn" onClick={() => setKeys(true)}>
+            <PlugIcon /> Service keys
+          </button>
+        )}
         {app.url && (
           <a className="btn-primary" href={app.url} target="_blank" rel="noreferrer" onClick={() => setBusy(true)}>
             {busy ? <Spinner className="h-3.5 w-3.5" /> : <ExternalIcon />}
@@ -66,6 +75,7 @@ function AppPanel({ info }: { info: Info }) {
         )}
       </div>
       {app.error && <pre className="max-h-60 overflow-auto border-t border-red-200 bg-red-50 px-4 py-3 font-mono text-xs whitespace-pre-wrap text-red-800">{app.error}</pre>}
+      {keys && <AppKeysDialog path={info.node.path} url={app.url!} api={app.api ?? []} takesFiles={!!app.files} onClose={() => setKeys(false)} />}
     </div>
   );
 }

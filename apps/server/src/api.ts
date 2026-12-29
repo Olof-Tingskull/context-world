@@ -11,6 +11,7 @@ import { registerUploadRoutes } from "./upload";
 import { registerSessionRoutes } from "./sessions";
 import { registerShareRoutes } from "./share";
 import { registerChatRoutes } from "./chat";
+import { registerNotifyRoutes } from "./notify";
 import { readerPageUrl } from "@cw/pages";
 
 export const api = new Hono<Vars>();
@@ -116,6 +117,8 @@ api.get("/usage", async (c) => {
   const user = requireUser(c);
   return c.json(await spend(Number(c.req.query("days") ?? 30), `/${user.handle}`));
 });
+/** Changes a .sqlite database in the tree, like the MCP tool execute (used by the dashboard). */
+api.post("/fs/execute", async (c) => c.json(await ops.execute(opsCtx(requireUser(c)), await c.req.json())));
 api.post("/fs/query", async (c) => c.json(await ops.query(opsCtx(requireUser(c)), await c.req.json())));
 
 /** A fresh URL for a page on its own origin (used by the web UI's page frame). */
@@ -141,3 +144,4 @@ registerUploadRoutes(api);
 registerShareRoutes(api);
 registerSessionRoutes(api);
 registerChatRoutes(api);
+registerNotifyRoutes(api);

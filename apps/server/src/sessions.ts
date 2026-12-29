@@ -1,6 +1,6 @@
-// Main-origin routes for the app login handshake and consent (logic in @cw/apps).
-import { appConsentInfo, appSessionTarget, grantByHost, revokeByHost } from "@cw/apps";
-import { FsError } from "@cw/fs";
+// Main-origin routes for the app login handshake, consent and service keys (logic in @cw/apps).
+import { appAlerts, appConsentInfo, appSessionTarget, createAppKey, grantByHost, listAppKeys, removeAppKey, revokeByHost } from "@cw/apps";
+import { FsError, userActor } from "@cw/fs";
 import type { Hono } from "hono";
 import { requireUser, type Vars } from "./context";
 
@@ -28,4 +28,19 @@ export function registerSessionRoutes(api: Hono<Vars>): void {
     await revokeByHost(user.id, host);
     return c.json({ ok: true });
   });
+
+  // Service keys are managed by people in the web UI only: there is no MCP tool, so agents never see one.
+  api.get("/app-keys", async (c) => c.json({ keys: await listAppKeys(userActor(requireUser(c).id), c.req.query("path") ?? "") }));
+  api.post("/app-keys", async (c) => {
+    const user = requireUser(c);
+    const { path, name, expectEveryHours } = await c.req.json<{ path: string; name: string; expectEveryHours?: number | null }>();
+    c.header("Cache-Control", "no-store");
+    return c.json(await createAppKey(userActor(user.id), path, { name, expectEveryHours }));
+  });
+  api.delete("/app-keys/:id", async (c) => {
+    await removeAppKey(userActor(requireUser(c).id), c.req.param("id"));
+    return c.json({ ok: true });
+  });
+  /** Service keys that have gone silent, for the bell in the web UI. */
+  api.get("/app-alerts", async (c) => c.json({ alerts: await appAlerts(requireUser(c).id) }));
 }

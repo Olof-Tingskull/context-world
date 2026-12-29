@@ -9,6 +9,11 @@ function returnTo(): string {
   return r && r.startsWith("/") && !r.startsWith("//") ? r : "/";
 }
 
+const LOGIN_ERRORS: Record<string, string> = {
+  signup_disabled: "This account has no access here. New accounts are closed.",
+  access_denied: "Login was cancelled.",
+};
+
 /** Follows the OAuth continuation (MCP clients) or goes home. */
 function finish(data: unknown) {
   const d = data as { redirect?: boolean; url?: string } | null;
@@ -24,12 +29,14 @@ export default function Login() {
 
   useEffect(() => {
     api.get<Me>("/me").then(setMe);
+    const code = new URLSearchParams(window.location.search).get("error");
+    if (code) setError(LOGIN_ERRORS[code] ?? `Login failed (${code}). Try again.`);
   }, []);
 
   async function social(provider: string) {
     setError(null);
     const callbackURL = isOAuth ? undefined : returnTo();
-    const res = await authClient.signIn.social({ provider: provider as "google", callbackURL });
+    const res = await authClient.signIn.social({ provider: provider as "google", callbackURL, errorCallbackURL: "/login" });
     if (res.error) setError(res.error.message ?? "Login failed");
   }
 

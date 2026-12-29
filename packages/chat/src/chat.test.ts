@@ -187,6 +187,26 @@ describe("chats and turns", () => {
     }
   });
 
+  it("tells the model which page is beside the chat, without changing the stored message", async () => {
+    const original = runners.claude;
+    const prompts: string[] = [];
+    runners.claude = async (input) => {
+      prompts.push(input.prompt);
+      input.emit({ type: "text", delta: "Ok" });
+      return { status: "done", nativeSessionId: null };
+    };
+    try {
+      const c = await createChat(anna.id, { provider: "claude", model: "opus", effort: null });
+      await startTurn(anna.id, c.id, { text: "Make this blue", page: "/anna/dashboard.html" });
+      await expect.poll(async () => (await listMessages(c.id))[1]?.status).toBe("done");
+      expect(prompts[0]).toContain("/anna/dashboard.html");
+      expect(prompts[0]!.endsWith("Make this blue")).toBe(true);
+      expect((await listMessages(c.id))[0]!.parts).toEqual([{ type: "text", text: "Make this blue" }]);
+    } finally {
+      runners.claude = original;
+    }
+  });
+
   it("stops a running turn and refuses a second turn meanwhile", async () => {
     const original = runners.claude;
     runners.claude = (input) =>

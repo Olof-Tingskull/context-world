@@ -1,4 +1,5 @@
-import { type Db, getDb, users } from "@cw/db";
+import { randomUUID } from "node:crypto";
+import { accounts, type Db, getDb, users } from "@cw/db";
 import { createUserRoot, FsError, SYSTEM_HANDLE, SYSTEM_USER_ID } from "@cw/fs";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 
@@ -58,7 +59,7 @@ export async function isHandleAvailable(handle: string, db: Db = getDb()): Promi
   return rows.length === 0;
 }
 
-/** Sets the handle chosen at first login and creates the user's root (/<handle>, memory.md, appdata/). */
+/** Sets the handle chosen at first login and creates the user's root (/<handle>, memory.md, dashboard.html, appdata/). */
 export async function chooseHandle(userId: string, input: string, db: Db = getDb()): Promise<PublicUser> {
   const handle = validateHandle(input);
   const current = await getUserById(userId, db);
@@ -80,6 +81,24 @@ export async function chooseHandle(userId: string, input: string, db: Db = getDb
   }
   await createUserRoot(userId, handle, db);
   return { ...toPublic((await db.select().from(users).where(eq(users.id, userId)))[0]!) };
+}
+
+/**
+ * Lets a GitHub account log in as an existing user. Matching is by GitHub's numeric account id, which never changes
+ * and cannot be taken over like a username. Idempotent; replaces an earlier GitHub link of the same user.
+ */
+export async function linkGithubAccount(handle: string, githubId: string, db: Db = getDb()): Promise<PublicUser> {
+  if (!/^[1-9]\d*$/.test(githubId)) throw new FsError("INVALID", "The GitHub account id is a number. Find it with: gh api user --jq .id");
+  const user = await getUserByHandle(handle, db);
+  if (!user || user.id === SYSTEM_USER_ID) throw new FsError("NOT_FOUND", `No user @${handle}.`);
+  await db.transaction(async (tx) => {
+    const taken = (await tx.select().from(accounts).where(and(eq(accounts.providerId, "github"), eq(accounts.accountId, githubId))))[0];
+    if (taken && taken.userId !== user.id) throw new FsError("CONFLICT", "That GitHub account already belongs to another user.");
+    if (taken) return;
+    await tx.delete(accounts).where(and(eq(accounts.providerId, "github"), eq(accounts.userId, user.id)));
+    await tx.insert(accounts).values({ id: randomUUID(), providerId: "github", accountId: githubId, userId: user.id });
+  });
+  return user;
 }
 
 /** The system actor's user row (owner of /system). Idempotent. */

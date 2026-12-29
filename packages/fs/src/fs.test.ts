@@ -58,7 +58,7 @@ describe("user roots", () => {
   it("creates root, memory.md and appdata", async () => {
     const { entries } = await list(anna.actor, "/anna");
     const names = entries.map((e) => e.name).sort();
-    expect(names).toEqual(["appdata", "memory.md"]);
+    expect(names).toEqual(["appdata", "dashboard.html", "memory.md"]);
     expect(entries.every((e) => e.access === "owner")).toBe(true);
   });
 });
@@ -269,6 +269,21 @@ describe("schemas", () => {
     // The meta-schema points to itself.
     const meta = await info(anna.actor, "/system/schemas/schema.json");
     expect(meta.node.schemaId).toBe(meta.node.id);
+  });
+});
+
+describe("special files", () => {
+  it("memory.md and dashboard.html can be edited but not removed or moved", async () => {
+    for (const name of ["memory.md", "dashboard.html"]) {
+      const path = `/anna/${name}`;
+      expect(await code(remove(anna.actor, path, { via: "mcp" }))).toBe("INVALID");
+      expect(await code(move(anna.actor, path, `/anna/notes/${name}`, { via: "mcp" }))).toBe("INVALID");
+      const { node } = await info(anna.actor, path);
+      await writeText(anna.actor, path, "<p>mine</p>", node.version!, { via: "mcp" });
+    }
+    // The same name elsewhere is an ordinary file.
+    await writeText(anna.actor, "/anna/notes/dashboard.html", "<p>x</p>", "new", { via: "mcp", purpose: "x" });
+    await remove(anna.actor, "/anna/notes/dashboard.html", { via: "mcp" });
   });
 });
 

@@ -109,7 +109,7 @@ export function ChatStarters({ handle, name, onPick, disabled }: { handle: strin
           Claude and Gemini run on your own subscriptions. They can read, search and change the files in your tree, as you.
         </p>
       </div>
-      <div className="mt-8 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <div className="mt-8 grid grid-cols-1 gap-2.5 @lg:grid-cols-2">
         {!starters
           ? [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[74px] rounded-xl" />)
           : starters.map((s) => (

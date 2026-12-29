@@ -13,7 +13,23 @@ Facts and preferences AI agents should remember about @${handle}.
 Agents: read this at the start of a session. Keep it short, current and true; edit rather than append.
 `;
 
-/** Creates /<handle> with memory.md and appdata/ for a new user. Idempotent. */
+/** What a new user sees under Dashboard until they or an agent change it. */
+export const DASHBOARD_TEMPLATE = (handle: string) => `<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; color: #1c1917; background: #fafaf9; max-width: 36rem; margin: 0 auto; padding: 2.5rem 1.25rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 .5rem; }
+  p { color: #57534e; }
+</style>
+<h1>This is your dashboard</h1>
+<p>It is the file <b>/${handle}/dashboard.html</b>. Ask Claude to show what you want to see here: your to-dos, numbers from an app or shortcuts to files.</p>
+</html>
+`;
+
+/** Creates /<handle> with its special files (SPECIAL_FILES) and appdata/ for a user. Idempotent. */
 export async function createUserRoot(userId: string, handle: string, db: Db = getDb()): Promise<void> {
   const root = `/${handle}`;
   await mkdir(systemActor, root, `Home of @${handle}: everything they keep, build and share`, { via: "system", ownerId: userId }, db);
@@ -21,6 +37,12 @@ export async function createUserRoot(userId: string, handle: string, db: Db = ge
     await writeText(systemActor, `${root}/memory.md`, MEMORY_TEMPLATE(handle), "new", {
       via: "system",
       purpose: `Long-term memory for AI agents: preferences and facts about @${handle}`,
+    });
+  }
+  if (!(await findLive(db, `${root}/dashboard.html`))) {
+    await writeText(systemActor, `${root}/dashboard.html`, DASHBOARD_TEMPLATE(handle), "new", {
+      via: "system",
+      purpose: `The dashboard: what @${handle} sees first in context-world`,
     });
   }
   await mkdir(systemActor, `${root}/appdata`, "Personal data stored by apps, one folder per app (<owner>--<app>)", { via: "system" }, db);

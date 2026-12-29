@@ -6,6 +6,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@cw/ai": "workspace:*",
     "@cw/auth": "workspace:*",
     "@cw/config": "workspace:*",
     "@cw/db": "workspace:*",

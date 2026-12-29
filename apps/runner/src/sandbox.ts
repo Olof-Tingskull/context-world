@@ -9,7 +9,7 @@ export interface Job {
   code: string;
   fn: string;
   args: unknown;
-  meta: { me: { handle: string; name: string } | null; app: Record<string, unknown> };
+  meta: { me: { handle: string; name: string } | null; service?: { name: string } | null; app: Record<string, unknown> };
   /** Forwards a host operation; app code never sees the token behind it. */
   host: (op: string, payload: string) => Promise<string>;
 }
@@ -38,6 +38,7 @@ const PRELUDE = `
     if (!f) throw new Error("No exported function " + fn);
     const ctx = Object.freeze({
       me: meta.me ? Object.freeze({ handle: meta.me.handle, name: meta.me.name, db: db("me") }) : null,
+      service: meta.service ? Object.freeze({ name: meta.service.name }) : null,
       shared: Object.freeze({ db: db("shared") }),
       app: Object.freeze(meta.app),
     });

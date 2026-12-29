@@ -52,6 +52,15 @@ mainApp.all("/mcp", async (c) => {
   return handleMcpRequest(c.req.raw, result.user);
 });
 
+// Pages, apps and other sites on the same domain count as same-site, so the session cookie follows their requests.
+// Browsers always send Origin with writes: only the web app itself may make them.
+mainApp.use("/api/*", async (c, next) => {
+  const origin = c.req.header("origin");
+  if (origin && origin !== new URL(env.PUBLIC_URL).origin && !["GET", "HEAD", "OPTIONS"].includes(c.req.method)) {
+    return c.json({ error: { code: "FORBIDDEN", message: "This request came from another site. Use the web app or MCP." } }, 403);
+  }
+  await next();
+});
 mainApp.route("/api", api);
 
 mainApp.get("/healthz", (c) => c.json({ ok: true }));

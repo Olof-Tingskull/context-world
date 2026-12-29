@@ -1,0 +1,157 @@
+# Production on the home lab (deploy.sh). Local development uses docker-compose.yml, which only runs Postgres and S3.
+# No ports are published: the only way in is the Cloudflare tunnel. Secrets live in .env next to this file on the server.
+name: context-world
+
+x-hardened: &hardened
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+# Every process listens on 127.0.0.1 only, also here: they share one network namespace, held by "net".
+x-app: &app
+  <<: *hardened
+  image: context-world
+  network_mode: service:net
+
+x-env: &env
+  TZ: Europe/Stockholm
+  DATABASE_URL: postgres://cw:${POSTGRES_PASSWORD:?missing in .env}@db:5432/cw
+  S3_ENDPOINT: http://s3:9000
+  S3_ACCESS_KEY: context-world
+  S3_SECRET_KEY: ${S3_SECRET_KEY:?missing in .env}
+  PUBLIC_URL: &public https://context-world.oloftingskull.com
+  PAGES_DOMAIN: &domain oloftingskull.com
+  APPS_DOMAIN: *domain
+  ORIGIN_SCHEME: https
+  BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?missing in .env}
+  INTERNAL_SECRET: ${INTERNAL_SECRET:?missing in .env}
+  GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+  GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  AI_CLAUDE_HANDLE: ${AI_CLAUDE_HANDLE:-}
+  BACKUP_ALERT_HANDLE: ${BACKUP_ALERT_HANDLE:-}
+
+services:
+  net:
+    image: alpine:3
+    command: sleep infinity
+    init: true
+    restart: unless-stopped
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cw
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: cw
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cw -d cw"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  s3:
+    image: rustfs/rustfs:latest
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: context-world
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY}
+      RUSTFS_CONSOLE_ENABLE: "false"
+    volumes:
+      - s3data:/data
+
+  migrate:
+    <<: *app
+    build:
+      context: .
+      args: { PUBLIC_URL: *public, PAGES_DOMAIN: *domain, APPS_DOMAIN: *domain, ORIGIN_SCHEME: https }
+    restart: "no"
+    working_dir: /app/packages/db
+    command: ../../node_modules/.bin/tsx src/migrate-cli.ts
+    environment: *env
+    depends_on:
+      net: { condition: service_started }
+      db: { condition: service_healthy }
+
+  server:
+    <<: *app
+    working_dir: /app/apps/server
+    command: ../../node_modules/.bin/tsx src/index.ts
+    environment: *env
+    # The home folder holds Claude Code's sign-in and chat sessions. Only this service gets it.
+    volumes: ["files:/app/.data", "home:/home/node"]
+    depends_on: &ready
+      net: { condition: service_started, restart: true }
+      s3: { condition: service_started }
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    <<: *app
+    working_dir: /app/apps/worker
+    command: ../../node_modules/.bin/tsx src/index.ts
+    environment: *env
+    volumes: ["files:/app/.data"]
+    depends_on: *ready
+
+  # Runs app code: gets no secrets at all.
+  runner:
+    <<: *app
+    working_dir: /app/apps/runner
+    command: ../../node_modules/.bin/tsx src/index.ts
+    environment: { TZ: Europe/Stockholm }
+    depends_on: *ready
+
+  web:
+    <<: *app
+    working_dir: /app/apps/web
+    command: node_modules/.bin/next start -p 4000 -H 127.0.0.1
+    tmpfs: [/tmp, "/app/apps/web/.next/cache:uid=1000,gid=1000"]
+    depends_on: *ready
+
+  # Encrypted backups to a bucket elsewhere (see README). Started by deploy.sh once BACKUP_S3_SECRET_KEY is in .env.
+  backup:
+    <<: *hardened
+    build: deploy/backup
+    image: context-world-backup
+    profiles: [backup]
+    init: true
+    environment:
+      TZ: Europe/Stockholm
+      DATABASE_URL: postgres://cw:${POSTGRES_PASSWORD}@db:5432/cw
+      S3_ENDPOINT: http://s3:9000
+      S3_ACCESS_KEY: context-world
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      RESTIC_REPOSITORY: ${BACKUP_REPOSITORY:-}
+      RESTIC_PASSWORD: ${BACKUP_PASSWORD:-}
+      AWS_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_KEY:-}
+    volumes: ["backup:/work"]
+    depends_on:
+      db: { condition: service_healthy }
+      s3: { condition: service_started }
+      migrate: { condition: service_completed_successfully }
+
+  # Started by deploy.sh once TUNNEL_TOKEN is in .env.
+  tunnel:
+    <<: *hardened
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    network_mode: service:net
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    volumes: ["./deploy/cloudflared.yml:/etc/cloudflared/config.yml:ro"]
+    depends_on:
+      net: { condition: service_started, restart: true }
+
+volumes:
+  pgdata:
+  s3data:
+  files:
+  home:
+  backup:

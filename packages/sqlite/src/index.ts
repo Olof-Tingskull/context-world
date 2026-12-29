@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { env } from "@cw/config";
-import { type Actor, FsError, internal, putFile, readFile, systemActor } from "@cw/fs";
+import { type Actor, FsError, info, internal, normalizePath, putFile, readFile, systemActor } from "@cw/fs";
 import type { NodeRow } from "@cw/fs";
 import Database from "better-sqlite3";
 
@@ -214,6 +214,40 @@ export async function get(node: NodeRow, sql: string, params?: SqlParams): Promi
   return rows[0] ?? null;
 }
 
+/**
+ * One statement for the execute tool: changes data or tables in a database the caller may write to.
+ * With a purpose, a missing file is created. Databases that belong to apps are refused: their code relies on the contents.
+ */
+export async function execute(actor: Actor, filePath: string, sql: string, params?: SqlParams, purpose?: string): Promise<{ created: boolean; changes: number; lastInsertRowid: number; rows: Record<string, unknown>[] }> {
+  const p = normalizePath(filePath);
+  if (!p.toLowerCase().endsWith(".sqlite")) throw new FsError("INVALID", "The path must end in .sqlite.");
+  if (/^\/[^/]+\/appdata\//i.test(p) || (await internal.governingManifests(p, "app.json", "/system/schemas/app.json")).length) {
+    throw new FsError("FORBIDDEN", "This database belongs to an app and is changed only by the app's code. Read it with query.");
+  }
+  guardSql(sql);
+  const existing = await internal.getLiveNodeByPath(p);
+  if (!existing && !purpose) throw new FsError("NOT_FOUND", `${p} does not exist. To create it, pass purpose (one line saying what the database is for).`);
+  // Both check the caller's access: putFile when creating, info when changing.
+  const node = existing ?? (await ensureDatabase(p, purpose!, actor));
+  const seen = await info(actor, p);
+  if (seen.node.fileKind !== "sqlite") throw new FsError("INVALID", `${p} is not a .sqlite file.`);
+  if (!seen.canWrite) throw new FsError("FORBIDDEN", `You can read ${p} but not change it.`);
+  const db = await writable(node);
+  try {
+    const stmt = db.prepare(sql);
+    if (stmt.reader && stmt.readonly) throw new FsError("INVALID", "execute is for changes. Read with query.");
+    const before = db.prepare("select total_changes() as n").get() as { n: number };
+    // RETURNING makes a changing statement also give rows.
+    const rows = stmt.reader ? (stmt.all(...bind(params)) as Record<string, unknown>[]) : [];
+    const res = stmt.reader ? null : stmt.run(...bind(params));
+    const after = db.prepare("select total_changes() as n, last_insert_rowid() as id").get() as { n: number; id: number };
+    scheduleSnapshot(node.id);
+    return { created: !existing, changes: res?.changes ?? after.n - before.n, lastInsertRowid: Number(after.id), rows: rows.slice(0, MAX_ROWS) };
+  } catch (err) {
+    wrapSqliteError(err);
+  }
+}
+
 /** Read-only SQL for the query tool. The caller must be able to read the file. */
 export async function query(
   actor: Actor,
@@ -236,7 +270,7 @@ export async function query(
     } catch (err) {
       wrapSqliteError(err);
     }
-    if (!stmt.readonly || !stmt.reader) throw new FsError("FORBIDDEN", "query only runs read-only SELECT statements. Data changes go through app code.");
+    if (!stmt.readonly || !stmt.reader) throw new FsError("FORBIDDEN", "query only runs read-only SELECT statements. Change data with execute (app databases: through the app).");
     stmt.raw(true);
     const columns = stmt.columns().map((c) => c.name);
     const rows: unknown[][] = [];

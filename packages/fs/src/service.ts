@@ -289,7 +289,7 @@ export async function writeText(
   if (kind.fileKind !== "text") {
     const hint =
       kind.fileKind === "sqlite"
-        ? ".sqlite files change only through app code (ctx.shared.db / ctx.me.db) and are read with query."
+        ? ".sqlite files are changed with execute (app databases: by app code) and read with query."
         : "PDFs and images are uploaded through the web UI, not written.";
     throw new FsError("UNSUPPORTED", `write only creates text files; ${baseName(p)} is a ${kind.fileKind} file. ${hint}`);
   }
@@ -461,12 +461,22 @@ export async function mkdir(
   return out;
 }
 
+/** Files with a set purpose in every user's root: agents read memory.md, the web app shows dashboard.html. They can be edited, not removed or moved. */
+export const SPECIAL_FILES = ["memory.md", "dashboard.html"];
+
+function refuseSpecialFile(path: string): void {
+  if (depthOf(path) === 2 && SPECIAL_FILES.includes(baseName(path).toLowerCase())) {
+    throw new FsError("INVALID", `${path} has a set purpose and cannot be removed or moved. Edit it instead.`);
+  }
+}
+
 /** Moves or renames a node. The whole subtree's paths are rewritten; ownership follows the destination. */
 export async function move(actor: Actor, from: string, to: string, opts: { via: Via }, db: Db = getDb()): Promise<NodeInfo> {
   const src = normalizePath(from);
   const dest = normalizePath(to);
   if (depthOf(src) < 2) throw new FsError("INVALID", `${src} is a root folder and cannot be moved.`);
   if (depthOf(dest) < 2) throw new FsError("INVALID", `The destination must be inside a root folder, e.g. /yourhandle/new-name.`);
+  if (src.toLowerCase() !== dest.toLowerCase()) refuseSpecialFile(src);
   if (src === dest) {
     const r = await requireAccess(db, actor, src, "visible");
     return toInfo(r.node);
@@ -523,6 +533,7 @@ export async function move(actor: Actor, from: string, to: string, opts: { via: 
 export async function remove(actor: Actor, path: string, opts: { via: Via }, db: Db = getDb()): Promise<{ path: string; deletedAt: string; count: number }> {
   const p = normalizePath(path);
   if (depthOf(p) < 2) throw new FsError("INVALID", `${p} is a root folder and cannot be removed.`);
+  refuseSpecialFile(p);
   let event: ChangeEvent | undefined;
   const out = await db.transaction(async (tx) => {
     const { node } = await requireAccess(tx, actor, p, "write");

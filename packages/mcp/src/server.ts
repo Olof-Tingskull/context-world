@@ -52,11 +52,13 @@ Conventions:
 - Every folder has a one-line purpose (mkdir requires it). Every file version has a purpose (write requires it for new files). Write good purposes: they are how others find things.
 - Writes need expectedVersion: "new" for a new file, else the current version. On CONFLICT you get the current content: merge your change into it and retry. Identical content creates no new version.
 - Use edit for small changes, write for new files or full rewrites. Paths are absolute; names are case-insensitive unique per folder.
-- File kinds: text (md, code, html, json, csv: write/edit), pdf and image (uploaded in the web UI; read returns extracted text or an image description), sqlite (read-only SQL with query; changed only by app code).
+- File kinds: text (md, code, html, json, csv: write/edit), pdf and image (uploaded in the web UI; read returns extracted text or an image description), sqlite (read with query, create and change with execute; databases of apps are changed only by the app).
 - Find things with search (ranked full text) and grep (exact lines). list shows purposes; folders you cannot read but that contain shared items appear with only those items.
 - Access: read, write (implies read), use (apps only). Owners can share with a handle, "everyone" (all logged-in users) or a public "link".
 - Any .html file is a web page on its own origin. write and info return a pageUrl to give the user. In pages, fs:/abs/path or fs:relative/path in src/href attributes and import maps points to other files; <script type="application/json" src="fs:data.json"></script> inlines a file as data. Scripts may load from cdn.jsdelivr.net, unpkg.com, cdnjs.cloudflare.com and esm.sh. A folder with app.json ("$schema": "sys:app@1") is an app with optional server code. Read /system/docs/building-apps.md before building pages or apps.
+- notify sends a push notification to the user's phone, now or at a set time (a reminder). Use it only when they ask to be reminded or notified. reminders lists what is waiting, cancel_reminder removes one.
 - remove is a soft delete (restorable in the web UI). Do not touch other people's files unless asked.
+- /${handle}/dashboard.html is what the user sees under Dashboard in the web UI. Edit it when they want something there.
 - Keep /${handle}/memory.md current: when you learn a lasting fact or preference about the user, edit it (short, true, no duplicates).
 
 Web UI: ${env.PUBLIC_URL}
@@ -171,6 +173,31 @@ export function registerTools(server: McpServer, ctx: ops.OpsContext): void {
       const r = await ops.query(ctx, args);
       return JSON.stringify({ columns: r.columns, rows: r.rows, truncated: r.truncated });
     }),
+  );
+
+  server.registerTool("execute", { title: "Change SQLite", description: "Run one statement that changes a .sqlite database you can write to (rows or tables), or create a new database by passing purpose. Not for databases that belong to apps. Read with query first: changes take effect at once.", inputSchema: S.executeInput, annotations: { ...rw, destructiveHint: true } }, (args) =>
+    run(async () => {
+      const r = await ops.execute(ctx, args);
+      return `${r.created ? "Created the database. " : ""}${r.changes} row(s) changed.${r.rows.length ? `\n${JSON.stringify(r.rows)}` : ""}`;
+    }),
+  );
+
+  server.registerTool("notify", { title: "Notify the user", description: "Send a push notification to the user's own phone and computers, now or at a set time (a reminder). Only when they asked for it or for reminders of this kind.", inputSchema: S.notifyInput, annotations: rw }, (args) =>
+    run(async () => {
+      const n = await ops.notify(ctx, args);
+      return args.at ? `Reminder set for ${n.dueAt.toISOString()} (id ${n.id}): ${n.title}` : `Notification queued: ${n.title}`;
+    }),
+  );
+
+  server.registerTool("reminders", { title: "List reminders", description: "The user's reminders that have not been sent yet, soonest first. Times are UTC.", inputSchema: {}, annotations: ro }, () =>
+    run(async () => {
+      const rows = await ops.reminders(ctx);
+      return rows.length ? rows.map((n) => `${n.dueAt.toISOString()}  ${n.title}${n.body ? `: ${n.body}` : ""}  (id ${n.id})`).join("\n") : "No reminders are waiting.";
+    }),
+  );
+
+  server.registerTool("cancel_reminder", { title: "Cancel reminder", description: "Cancel a reminder that has not been sent yet.", inputSchema: S.cancelReminderInput, annotations: rw }, (args) =>
+    run(async () => `Cancelled: ${(await ops.cancelReminder(ctx, args)).title}`),
   );
 }
 

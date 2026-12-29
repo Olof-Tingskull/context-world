@@ -5,3 +5,5 @@ export * from "./jobs";
 export * from "./apps";
 export * from "./ai";
 export * from "./chat";
+export * from "./notify";
+export * from "./backup";

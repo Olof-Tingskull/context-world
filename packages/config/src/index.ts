@@ -51,19 +51,39 @@ const schema = z.object({
   GITHUB_CLIENT_SECRET: z.string().optional(),
   /** Enables a password-less "dev login" by handle. Never enable outside local development. */
   AUTH_DEV_LOGIN: bool,
+  /** Lets anyone with a Google/GitHub account register. Always on when PUBLIC_URL is on this computer. */
+  AUTH_SIGNUP: bool,
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_MODEL_CHEAP: z.string().default("gpt-5.4-mini"),
+  /**
+   * Files sent to this user's apps are read by Claude Code on the server's own sign-in (their subscription), not by OpenAI.
+   * Only for the person whose subscription it is: nobody else's files may go through it.
+   */
+  AI_CLAUDE_HANDLE: z.string().optional(),
+  AI_CLAUDE_MODEL: z.string().default("haiku"),
   /** AI chat: the installed Claude Code and Antigravity CLIs (found on PATH and common install folders when unset). They use their own sign-in. */
   CHAT_CLAUDE_BIN: z.string().optional(),
   CHAT_AGY_BIN: z.string().optional(),
+  /** Who gets a notification when backups stop working (deploy/backup). Unset: nobody. */
+  BACKUP_ALERT_HANDLE: z.string().optional(),
   /** Local data volume: open SQLite files, model call log. */
   DATA_DIR: z.string().default(".data"),
 });
 
 const parsed = schema.parse(process.env);
 
+/** True when the main origin is only reachable from this computer. */
+export function isLocalUrl(url: string): boolean {
+  const { hostname } = new URL(url);
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]" || hostname.endsWith(".localhost");
+}
+const isLocal = isLocalUrl(parsed.PUBLIC_URL);
+
 export const env = {
   ...parsed,
+  // On a public address the password-less login stays off whatever .env says, and registration is opt-in.
+  AUTH_DEV_LOGIN: parsed.AUTH_DEV_LOGIN && isLocal,
+  AUTH_SIGNUP: parsed.AUTH_SIGNUP || isLocal,
   DATA_DIR: path.resolve(repoRoot, parsed.DATA_DIR),
   isTest: parsed.NODE_ENV === "test" || !!process.env.VITEST,
 };
@@ -75,6 +95,21 @@ export function pagesOrigin(handle: string): string {
 
 export function appsOrigin(host: string): string {
   return `${env.ORIGIN_SCHEME}://${host}.${env.APPS_DOMAIN}`;
+}
+
+export type OriginKind = "main" | "pages" | "apps";
+
+/**
+ * Which origin a Host header belongs to. PAGES_DOMAIN and APPS_DOMAIN may be the same domain, and the main origin
+ * may live under it too: app hosts always contain "--" and handles never do.
+ */
+export function originKind(hostHeader: string, cfg: Pick<Env, "PUBLIC_URL" | "PAGES_DOMAIN" | "APPS_DOMAIN"> = env): OriginKind {
+  const host = domainHost(hostHeader).toLowerCase();
+  if (host === new URL(cfg.PUBLIC_URL).hostname) return "main";
+  const pages = `.${domainHost(cfg.PAGES_DOMAIN)}`;
+  const apps = `.${domainHost(cfg.APPS_DOMAIN)}`;
+  if (host.endsWith(apps) && (apps !== pages || host.slice(0, -apps.length).includes("--"))) return "apps";
+  return host.endsWith(pages) ? "pages" : "main";
 }
 
 /** Host without port, for matching incoming Host headers. */

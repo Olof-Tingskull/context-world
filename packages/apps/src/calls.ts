@@ -9,6 +9,8 @@ export interface Caller {
   userId: string | null;
   handle: string | null;
   name: string | null;
+  /** Set when a program calls with a service key instead of a user. */
+  service?: { name: string } | null;
 }
 
 export interface CallError {
@@ -58,7 +60,7 @@ async function postRunner(body: Record<string, unknown>): Promise<RunnerReply> {
 async function logCall(app: AppRecord, caller: Caller, fn: string, ok: boolean, ms: number, error: string | null): Promise<void> {
   await getDb()
     .insert(appCalls)
-    .values({ appNodeId: app.folder.id, callerId: caller.userId, fn, ok, ms, error: error?.slice(0, 2000) ?? null })
+    .values({ appNodeId: app.folder.id, callerId: caller.userId, keyName: caller.service?.name ?? null, fn, ok, ms, error: error?.slice(0, 2000) ?? null })
     .catch((err) => console.error("[apps] could not log call", err));
 }
 
@@ -86,6 +88,7 @@ export async function callApp(app: AppRecord, caller: Caller, fn: string, args: 
     args: JSON.parse(argsJson),
     meta: {
       me: caller.userId ? { handle: caller.handle, name: caller.name } : null,
+      service: caller.service ? { name: caller.service.name } : null,
       app: { name: meta.name, slug: meta.slug, owner: meta.owner, version: meta.version },
     },
     token: signHostToken(app.folder.id, caller.userId),

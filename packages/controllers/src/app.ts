@@ -12,6 +12,15 @@ const MAX_SERVER_FILES = 200;
 
 export type AppStatus = "live" | "error";
 
+export interface AppFiles {
+  /** Server function the worker calls once per file. */
+  handler: string;
+  /** What to look for in images and PDFs. */
+  prompt: string | null;
+  /** JSON Schema the model's reading of an image or PDF must match. Null: the handler gets plain text only. */
+  schema: Record<string, unknown> | null;
+}
+
 export interface AppMeta {
   status: AppStatus;
   /** Display name from app.json. */
@@ -29,6 +38,10 @@ export interface AppMeta {
   bundleHash: string | null;
   /** Exported server functions (callable with sys.call). */
   functions: string[];
+  /** Functions that programs with a service key may call (POST /__api/<fn>). */
+  api: string[];
+  /** How files sent to the app are read and which function receives them. */
+  files: AppFiles | null;
   error: string | null;
   reconciledAt: string;
 }
@@ -82,11 +95,19 @@ export async function reconcileApp(folderId: string): Promise<AppMeta | null> {
     bundleKey: previous?.bundleKey ?? null,
     bundleHash: previous?.bundleHash ?? null,
     functions: previous?.functions ?? [],
+    api: [] as string[],
+    files: null as AppFiles | null,
   };
 
   let meta: AppMeta;
   try {
-    const manifest = JSON.parse((await internal.readCurrentBytes(manifestNode)).toString("utf8")) as { name?: string; description?: string; icon?: string };
+    const manifest = JSON.parse((await internal.readCurrentBytes(manifestNode)).toString("utf8")) as {
+      name?: string;
+      description?: string;
+      icon?: string;
+      api?: string[];
+      files?: { handler: string; prompt?: string; schema?: Record<string, unknown> };
+    };
     base.name = manifest.name ?? folder.name;
     base.description = manifest.description ?? null;
     base.icon = manifest.icon ?? null;
@@ -95,7 +116,12 @@ export async function reconcileApp(folderId: string): Promise<AppMeta | null> {
     if (other && other.id !== folder.id && !other.deletedAt) {
       throw new BundleError(`Another app (${other.path}) already uses the address ${host}. Rename one of the app folders.`);
     }
-    meta = { ...base, ...(await buildServer(folder, previous)), status: "live", error: null, reconciledAt: new Date().toISOString() };
+    const built = await buildServer(folder, previous);
+    base.api = manifest.api ?? [];
+    base.files = manifest.files ? { handler: manifest.files.handler, prompt: manifest.files.prompt ?? null, schema: manifest.files.schema ?? null } : null;
+    const missing = [...base.api, ...(base.files ? [base.files.handler] : [])].filter((fn) => !built.functions.includes(fn));
+    if (missing.length) throw new BundleError(`${folder.path}/${APP_MANIFEST} names ${missing.join(", ")} (api or files.handler), but server/index.ts does not export it. Exported: ${built.functions.join(", ") || "none"}.`);
+    meta = { ...base, ...built, status: "live", error: null, reconciledAt: new Date().toISOString() };
   } catch (err) {
     if (!(err instanceof BundleError) && !(err instanceof SyntaxError)) throw err;
     meta = errorMeta(base, err.message);

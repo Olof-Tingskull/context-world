@@ -12,6 +12,7 @@
     "/system/examples/three-demo": "Example page: Three.js from a CDN with an fs: data block"
   },
   "files": {
+    "/system/README.md": "Start here: what context-world is, the vision and its five parts",
     "/system/schemas/schema.json": "Meta-schema: marks schema files and validates them as JSON Schema",
     "/system/schemas/sqlite.json": "Marker schema for SQLite data files",
     "/system/schemas/app.json": "App manifest schema (sys:app@1), reconciled by the app controller",

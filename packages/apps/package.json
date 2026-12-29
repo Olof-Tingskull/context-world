@@ -2,13 +2,18 @@
   "name": "@cw/apps",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "dependencies": {
+    "@cw/ai": "workspace:*",
     "@cw/auth": "workspace:*",
     "@cw/config": "workspace:*",
     "@cw/controllers": "workspace:*",
     "@cw/db": "workspace:*",
+    "@cw/extract": "workspace:*",
     "@cw/fs": "workspace:*",
+    "@cw/jobs": "workspace:*",
     "@cw/pages": "workspace:*",
     "@cw/sqlite": "workspace:*",
     "@cw/storage": "workspace:*",

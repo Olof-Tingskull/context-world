@@ -2,7 +2,7 @@
 // No permission checks: callers must have decided access already.
 import { type Db, fileVersions, getDb, nodes } from "@cw/db";
 import { getObject } from "@cw/storage";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { capText } from "./kinds";
 import { ancestorPaths, joinPath } from "./paths";
 import { findLive, likePrefix, type NodeRow } from "./repo";
@@ -95,6 +95,16 @@ export async function subtreeFiles(folderPath: string, db: Db = getDb()) {
     .from(nodes)
     .innerJoin(fileVersions, and(eq(fileVersions.nodeId, nodes.id), eq(fileVersions.isCurrent, true)))
     .where(and(isNull(nodes.deletedAt), eq(nodes.kind, "file"), sql`lower(${nodes.path}) like ${likePrefix(folderPath.toLowerCase() + "/")} escape '\\'`));
+}
+
+/** The live files directly in a folder, newest first. */
+export async function childFiles(folderId: string, limit: number, db: Db = getDb()): Promise<NodeRow[]> {
+  return db
+    .select()
+    .from(nodes)
+    .where(and(eq(nodes.parentId, folderId), eq(nodes.kind, "file"), isNull(nodes.deletedAt)))
+    .orderBy(desc(nodes.createdAt))
+    .limit(limit);
 }
 
 /** Folder nodes that carry meta under `key` (e.g. all apps). */

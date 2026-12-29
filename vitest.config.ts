@@ -4,7 +4,7 @@ const TEST_DB = "postgres://cw:cw@127.0.0.1:5442/cw_test";
 
 export default defineConfig({
   test: {
-    include: ["packages/*/src/**/*.test.ts", "apps/*/src/**/*.test.ts"],
+    include: ["packages/*/src/**/*.test.ts", "apps/*/src/**/*.test.ts", "templates/*/test/**/*.test.ts"],
     globalSetup: ["./test/global-setup.ts"],
     fileParallelism: false,
     testTimeout: 30_000,
@@ -20,6 +20,7 @@ export default defineConfig({
       SQLITE_SNAPSHOT_MS: "50",
       // Tests never call OpenAI unless a test opts in explicitly.
       OPENAI_API_KEY: "",
+      AI_CLAUDE_HANDLE: "",
     },
   },
 });

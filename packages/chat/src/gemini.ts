@@ -119,7 +119,7 @@ function contentText(content: unknown): string {
     .join("\n");
 }
 
-export const CW_TOOLS = new Set(["list", "read", "search", "grep", "write", "edit", "mkdir", "move", "remove", "info", "history", "share", "query"]);
+export const CW_TOOLS = new Set(["list", "read", "search", "grep", "write", "edit", "mkdir", "move", "remove", "info", "history", "share", "query", "execute", "notify", "reminders", "cancel_reminder"]);
 
 export async function runGeminiTurn(input: TurnInput): Promise<TurnResult> {
   const cwd = chatWorkDir(input.chatId);

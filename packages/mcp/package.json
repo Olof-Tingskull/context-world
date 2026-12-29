@@ -7,6 +7,7 @@
   },
   "dependencies": {
     "@cw/fs": "workspace:*",
+    "@cw/notify": "workspace:*",
     "@cw/sqlite": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "zod": "^4.6.7",

@@ -1,8 +1,9 @@
 // The internal host API (127.0.0.1:INTERNAL_PORT). The runner calls it on behalf of app code, with a host token
 // that names the app and the caller. It is the only way app code reaches data.
 import { getUserById } from "@cw/auth";
-import { FsError, internal, mkdir, type NodeRow, systemActor } from "@cw/fs";
+import { FsError, type NodeRow } from "@cw/fs";
 import * as sqlite from "@cw/sqlite";
+import { ensureDataFolder, ensureFolder } from "./folders";
 import { findAppById } from "./registry";
 import { verifyHostToken } from "./tokens";
 
@@ -16,22 +17,17 @@ function fail(status: number, code: string, message: string): Response {
   return json(status, { error: { code, message } });
 }
 
-async function ensureFolder(path: string, purpose: string): Promise<void> {
-  if (await internal.getLiveNodeByPath(path)) return;
-  await mkdir(systemActor, path, purpose, { via: "app" });
-}
-
 /** The database a scope points to: the app's shared data/db.sqlite, or the caller's appdata/<owner>--<app>/db.sqlite. */
 async function databaseFor(appId: string, userId: string | null, scope: string): Promise<NodeRow> {
   const app = await findAppById(appId);
   if (!app) throw new FsError("NOT_FOUND", "The app no longer exists.");
   const { folder, meta } = app;
   if (scope === "shared") {
-    await ensureFolder(`${folder.path}/data`, `Data of the app ${meta.name}, written by its server code`);
+    await ensureDataFolder(folder.path, meta.name);
     return sqlite.ensureDatabase(`${folder.path}/data/db.sqlite`, `Shared database of the app ${meta.name}`);
   }
   if (scope === "me") {
-    if (!userId) throw new FsError("FORBIDDEN", "ctx.me is null: this visitor is not logged in (public link). Use ctx.shared or ask them to log in with sys.login().");
+    if (!userId) throw new FsError("FORBIDDEN", "ctx.me is null: the caller is not a logged-in user (public link or service key). Use ctx.shared or ask them to log in with sys.login().");
     const user = await getUserById(userId);
     if (!user?.handle) throw new FsError("FORBIDDEN", "The caller has no root yet.");
     const dir = `/${user.handle}/appdata/${meta.owner}--${meta.slug}`;

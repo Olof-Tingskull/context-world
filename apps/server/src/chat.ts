@@ -10,7 +10,8 @@ import { rateLimited, tooMany } from "./http";
 const provider = z.enum(["claude", "gemini"]);
 const createInput = z.object({ provider, model: z.string().min(1).max(100), effort: z.string().max(20).nullable().optional() });
 const patchInput = z.object({ title: z.string().trim().min(1).max(200).optional(), model: z.string().min(1).max(100).optional(), effort: z.string().max(20).nullable().optional() });
-const messageInput = z.object({ text: z.string().min(1).max(100_000), provider: provider.optional(), model: z.string().min(1).max(100).optional(), effort: z.string().max(20).nullable().optional() });
+/** `page`: the tree path of the page shown beside the chat. One line, since it is quoted in the prompt. */
+const messageInput = z.object({ text: z.string().min(1).max(100_000), page: z.string().regex(/^\/[^\p{Cc}<>]{1,1000}$/u).optional(), provider: provider.optional(), model: z.string().min(1).max(100).optional(), effort: z.string().max(20).nullable().optional() });
 
 function parse<T>(schema: z.ZodType<T>, body: unknown): T {
   const r = schema.safeParse(body);

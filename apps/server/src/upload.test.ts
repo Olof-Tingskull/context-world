@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyUpload } from "./upload";
+import { classifyUpload } from "@cw/fs";
 
 const enc = (s: string) => new TextEncoder().encode(s);
 const PNG = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64"));

@@ -85,7 +85,7 @@ export interface Info {
   access: ListEntry["access"];
   canWrite: boolean;
   schema: string | null;
-  app: { status?: string; url?: string; error?: string; version?: number; name?: string; builtAt?: string } | null;
+  app: { status?: string; url?: string; error?: string; version?: number; name?: string; builtAt?: string; api?: string[]; files?: { handler: string } | null } | null;
   owner: string;
   acl?: { principal: string; principalType: string; access: string }[];
   links?: { id: string; token: string; access: string; url: string; createdAt: string }[];

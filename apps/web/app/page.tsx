@@ -14,7 +14,7 @@ export default function Home() {
   useEffect(() => {
     api.get<Me>("/me").then((m) => {
       if (!m.user) router.replace("/login");
-      else if (m.user.handle) router.replace(`/f/${m.user.handle}`);
+      else if (m.user.handle) router.replace("/dashboard");
       else {
         setMe(m);
         setHandle(m.user.name.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30));
@@ -35,7 +35,7 @@ export default function Home() {
     setError(null);
     try {
       const res = await api.send<{ user: { handle: string } }>("POST", "/handle", { handle });
-      router.replace(`/f/${res.user.handle}`);
+      router.replace("/dashboard");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : String(err));
     }

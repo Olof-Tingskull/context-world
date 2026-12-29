@@ -8,6 +8,7 @@ import { env, pagesOrigin } from "@cw/config";
 import { getDb } from "@cw/db";
 import { type Actor, FsError, isUnder, normalizePath, parentPath, readFile, readOriginal, resolvePath, resolveShareLink, rootHandleOf, systemActor, userActor } from "@cw/fs";
 import { pageHeaders } from "./csp";
+import { cwJs } from "./cwjs";
 import { rewriteHtml, type RewriteContext } from "./rewrite";
 import { verifyReaderToken } from "./token";
 
@@ -120,6 +121,7 @@ export async function handlePagesRequest(req: Request, handle: string): Promise<
     if (p.startsWith("/__u/")) return await serveReader(p, handle);
     if (p.startsWith("/__s/")) return await serveLink(p, handle);
     if (p.startsWith("/__sys/")) return await serveSystem(p, handle);
+    if (p === "/cw.js") return new Response(cwJs(), { headers: pageHeaders("text/javascript; charset=utf-8", { cache: "no-cache" }) });
     if (p === "/favicon.ico") return new Response(null, { status: 404 });
     return text(404, `This is the pages origin of @${handle}. Open pages from ${env.PUBLIC_URL} or from a shared link.`);
   } catch (err) {

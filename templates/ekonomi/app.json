@@ -1,0 +1,212 @@
+{
+  "$schema": "sys:app@1",
+  "name": "Ekonomi",
+  "description": "Konton, köp, kvitton och innehav på ett ställe",
+  "icon": "💰",
+  "api": [
+    "ingest"
+  ],
+  "files": {
+    "handler": "onFile",
+    "prompt": "You read a Swedish person's receipts and screenshots from bank and broker apps (Swedbank, Skandia, Avanza and others). Fill in only what is visible.\n\nNumbers: Swedish format, \"1 234,56\" is 1234.56. Give amounts in kronor. Dates as YYYY-MM-DD: resolve \"Idag\", \"Igår\" and dates without a year from the day the file was received, never into the future. Unknown dates are null.\n\nreceipt: only for a shop receipt, otherwise null. store is the name of the chain first and then the town, without address (\"Willys Stockholm\"); when the logo is missing, take the chain from a web address, member card or other text on the receipt. name is the item as printed, without quantity, price or discount. total is what was paid. items: one per line on the receipt, amount is the line's full price. A discount (Rabatt) belongs to the item above it: subtract it from that item's amount and do not mention it in the name. Deposits (pant) are their own items. A general discount is an item with a negative amount. The items should add up to total. Do not list VAT, payment or bonus lines as items, nor lines that cost 0,00. Drinks and their deposits are Dryck, including energy drinks; vapes, tobacco and nicotine (Vont, Frunk, Cube) are Övrigt. When receipt is set, leave accounts, transactions and holdings empty.\n\naccounts: every account whose balance is shown. digits are the last visible digits of the account number, or null. kind: savings for sparkonto, isk for ISK, depå and other investment accounts, loan only for a debt such as a mortgage (an account that merely pays a loan is bank), otherwise bank. Use the total value of the account when both a total and available cash are shown.\n\ntransactions: every purchase, payment or deposit shown. Money leaving the account is negative. account is the account's name as shown, or null when the image does not say. Skip reserved or upcoming payments.\n\nholdings: shares and funds with their quantity and current market value. Leave out cash.\n\nnote: one short sentence in Swedish saying what the document is. Never include full account numbers or personal identity numbers anywhere.",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "type": "string"
+        },
+        "receipt": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "store": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "total": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "quantity": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "amount": {
+                        "type": "number"
+                      },
+                      "category": {
+                        "type": "string",
+                        "enum": [
+                          "Frukt & grönt",
+                          "Mejeri & ägg",
+                          "Kött & fisk",
+                          "Bröd",
+                          "Skafferi",
+                          "Fryst",
+                          "Färdigmat",
+                          "Dryck",
+                          "Godis & snacks",
+                          "Hushåll",
+                          "Hygien",
+                          "Övrigt"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "quantity",
+                      "amount",
+                      "category"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "store",
+                "date",
+                "time",
+                "total",
+                "items"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "accounts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "digits": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "balance": {
+                "type": "number"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "bank",
+                  "savings",
+                  "isk",
+                  "loan"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "digits",
+              "balance",
+              "kind"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "transactions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "account": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "date": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "description": {
+                "type": "string"
+              },
+              "amount": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "account",
+              "date",
+              "description",
+              "amount"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "holdings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "value": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "quantity",
+              "value"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "note",
+        "receipt",
+        "accounts",
+        "transactions",
+        "holdings"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -72,5 +72,26 @@ export const queryInput = {
   params: z.array(z.union([z.string(), z.number(), z.boolean(), z.null()])).optional().describe("Positional parameters for ? placeholders."),
 };
 
+export const executeInput = {
+  path: path.describe("A .sqlite file you can write to. Created if missing and purpose is given."),
+  sql: z.string().min(1).describe("One statement: INSERT, UPDATE, DELETE, CREATE, ALTER or DROP. Add RETURNING to see the changed rows."),
+  params: z.array(z.union([z.string(), z.number(), z.boolean(), z.null()])).optional().describe("Positional parameters for ? placeholders. Use them for all values."),
+  purpose: purpose.min(1).optional().describe("Only to create the database: one line saying what it is for."),
+};
+
+export const notifyInput = {
+  title: z.string().trim().min(1).max(100).describe("Short headline, in the user's language."),
+  body: z.string().trim().max(500).optional().describe("One or two sentences with what they need to act on it."),
+  path: path.optional().describe("File or folder to open when the notification is tapped."),
+  at: z.iso.datetime({ offset: true }).optional().describe('When to send it, ISO 8601 with UTC offset, e.g. "2026-03-02T09:00:00+01:00". Leave out to send now.'),
+};
+
+export const cancelReminderInput = { id: z.uuid().describe("The reminder's id (from notify or reminders).") };
+
+export const deviceInput = {
+  endpoint: z.url().max(2000),
+  keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }),
+};
+
 export type Shape = Record<string, z.ZodType>;
 export const toObject = <S extends Shape>(shape: S) => z.object(shape);

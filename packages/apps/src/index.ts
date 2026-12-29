@@ -1,6 +1,8 @@
 export { type CallResult, type Caller, callApp, FN_NAME } from "./calls";
+export { type AppFileInfo, appHandlers, type ReceivedFile } from "./files";
 export { grantApp, hasGrant, revokeApp } from "./grants";
 export { handleHostRequest } from "./host";
+export { type AppAlert, appAlerts, type AppKeyInfo, createAppKey, listAppKeys, markSilentKeys, removeAppKey } from "./keys";
 export { handleAppRequest, safeReturn } from "./origin";
 export { type AppRecord, canUseApp, findApp, findAppById, isAppOwner } from "./registry";
 export { appConsentInfo, appSessionTarget, grantByHost, revokeByHost } from "./sessions";

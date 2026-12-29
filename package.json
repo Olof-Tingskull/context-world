@@ -12,7 +12,9 @@
     "db:migrate": "pnpm --filter @cw/db migrate",
     "typecheck": "tsc -p tsconfig.json --noEmit && pnpm --filter @cw/web typecheck",
     "test": "vitest run",
-    "seed:examples": "pnpm --filter @cw/server seed:examples"
+    "seed:examples": "pnpm --filter @cw/server seed:examples",
+    "install:app": "pnpm --filter @cw/server install:app",
+    "link:github": "pnpm --filter @cw/server link:github"
   },
   "devDependencies": {
     "@cw/auth": "workspace:*",

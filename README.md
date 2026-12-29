@@ -2,6 +2,8 @@
 
 A shared, hierarchical file system on a server, built for AI agents to navigate over MCP and for people to build things in: pages (HTML with `fs:` references) and apps (a frontend, sandboxed server functions and SQLite).
 
+The idea behind it, in five parts: [system/README.md](system/README.md).
+
 ## Run it
 
 Requirements: Node 24+, pnpm, Docker.
@@ -21,9 +23,42 @@ Try the examples in your own root:
 pnpm seed:examples <your-handle>
 ```
 
+Install or update the finance app (accounts, purchases, receipts) in your root:
+
+```bash
+pnpm install:app ekonomi <your-handle>
+```
+
+Open `/<your-handle>/apps/ekonomi` in the web UI. Drop CSV exports from the bank, screenshots or receipts on the app. Reading images needs `AI_CLAUDE_HANDLE` (your handle, when the server is signed in to your Claude subscription) or `OPENAI_API_KEY`.
+
+## Production (home lab)
+
+`./deploy.sh` sends the code to `home-lab:~/projects/context-world`, builds it and restarts it with `compose.prod.yaml`. It is reached only through the Cloudflare tunnel, at https://context-world.oloftingskull.com.
+
+- Settings live in `.env` on the server. Passwords and signing keys are created the first time. Set others with `./deploy.sh set GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET` (typing is hidden).
+- The AI chat runs Claude Code inside the server container, on your own Claude subscription. Sign it in once (open the link it prints, then paste the code back):
+
+  ```bash
+  ssh -t home-lab "cd projects/context-world && docker compose -f compose.prod.yaml exec server claude auth login"
+  ```
+- The GitHub OAuth app's callback URL is `https://context-world.oloftingskull.com/auth/callback/github`.
+- Registration is closed. Give an existing user a GitHub login on the server:
+  `docker compose -f compose.prod.yaml exec -w /app/apps/server server ../../node_modules/.bin/tsx src/link-github.ts <handle> <github id>`
+- Install an app the same way with `src/install-app.ts <template> <handle>`.
+- Data is in the Docker volumes `context-world_pgdata` and `context-world_s3data`. See Backups.
+
+### Backups
+
+The `backup` service (`deploy/backup`) saves the database and all stored files every night, encrypted with restic, to a private bucket in Cloudflare R2. It keeps 14 daily, 8 weekly, 24 monthly and all yearly copies. Every Sunday it restores the newest one into a temporary database and compares every file with its checksum. `BACKUP_ALERT_HANDLE` gets a push notification when either has not succeeded for a while.
+
+- Settings in the server's `.env`: `BACKUP_REPOSITORY` (`s3:https://<account id>.eu.r2.cloudflarestorage.com/context-world-backup`), `BACKUP_ALERT_HANDLE`, and an R2 key that reaches only that bucket: `./deploy.sh set BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY`.
+- **`BACKUP_PASSWORD` is created on the server and is needed to read the backups. Keep a copy in a password manager**: without it they are worthless if the server is lost.
+- By hand: `docker compose -f compose.prod.yaml --profile backup exec backup backup run` (or `verify`).
+- To restore on a new server: put the same `.env` values there, deploy, run `backup restore` in the service, then `pg_restore --clean --if-exists -d "$DATABASE_URL" /work/restore/db.dump` and `rclone copy /work/restore/objects` to the `context-world` bucket.
+
 ## Connect Claude
 
-The MCP endpoint is `http://localhost:4000/mcp` (OAuth with dynamic client registration). In Claude Code:
+The MCP endpoint is `<PUBLIC_URL>/mcp`: `https://context-world.oloftingskull.com/mcp` in production, `http://localhost:4000/mcp` locally (OAuth with dynamic client registration). In Claude Code:
 
 ```bash
 claude mcp add --transport http context-world http://localhost:4000/mcp

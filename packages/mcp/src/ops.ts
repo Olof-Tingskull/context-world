@@ -5,6 +5,7 @@ import { appsOrigin, env, pagesOrigin } from "@cw/config";
 import type { Via } from "@cw/db";
 import * as fs from "@cw/fs";
 import { type Actor, FsError, internal } from "@cw/fs";
+import * as notifications from "@cw/notify";
 import * as sqlite from "@cw/sqlite";
 import { z } from "zod";
 import * as S from "./schemas";
@@ -159,4 +160,28 @@ function isPage(node: fs.NodeInfo, hasIndex: boolean): boolean {
 export async function query(ctx: OpsContext, input: unknown) {
   const i = parse(S.queryInput, input);
   return sqlite.query(ctx.actor, i.path, i.sql, i.params);
+}
+
+export async function execute(ctx: OpsContext, input: unknown) {
+  const i = parse(S.executeInput, input);
+  return sqlite.execute(ctx.actor, i.path, i.sql, i.params, i.purpose);
+}
+
+export async function notify(ctx: OpsContext, input: unknown) {
+  const i = parse(S.notifyInput, input);
+  return notifications.notify(ctx.actor, { ...i, at: i.at ? new Date(i.at) : undefined });
+}
+
+export async function reminders(ctx: OpsContext) {
+  return notifications.scheduled(ctx.actor);
+}
+
+export async function cancelReminder(ctx: OpsContext, input: unknown) {
+  return notifications.cancel(ctx.actor, parse(S.cancelReminderInput, input).id);
+}
+
+/** A browser's PushSubscription.toJSON(). */
+export function parseDevice(input: unknown) {
+  const i = parse(S.deviceInput, input);
+  return { endpoint: i.endpoint, ...i.keys };
 }

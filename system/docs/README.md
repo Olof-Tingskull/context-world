@@ -2,6 +2,7 @@
 
 context-world is one shared file tree. Every user has a root (`/<handle>`); `/system` is read-only and holds:
 
+- `/system/README.md`: what context-world is and its five parts (inlets, storage, outlets, manual and automatic processing).
 - `/system/schemas`: built-in JSON Schemas. `sys:app@1` (app.json) is the only one with a controller.
 - `/system/docs`: these docs. `building-apps.md` explains pages and apps; read it before building either.
 - `/system/examples`: working examples to copy from:
@@ -17,6 +18,7 @@ context-world is one shared file tree. Every user has a root (`/<handle>`); `/sy
 - Writes are versioned. Pass the version you read as `expectedVersion`; on CONFLICT, merge into the current content you get back and retry.
 - Uploaded PDFs and images are read as extracted text or a description. The worker fills these in a few seconds after an upload.
 - `/<handle>/memory.md` is the user's long-term memory for agents. Keep it short and current.
+- `/<handle>/dashboard.html` is the user's dashboard, the first thing they see in the web UI. Change it when they ask for something on their dashboard. See "The dashboard" in `building-apps.md`.
 - `/<handle>/appdata/` holds data that apps keep for the user, one folder per app (`<owner>--<app>`). Do not edit those databases by hand; read them with `query`.
 
 ## Sharing

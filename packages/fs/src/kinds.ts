@@ -1,4 +1,5 @@
 import type { FileKind } from "@cw/db";
+import { FsError } from "./errors";
 
 const TEXT_MIME: Record<string, string> = {
   md: "text/markdown",
@@ -100,4 +101,35 @@ export const TEXT_CAP = 200_000;
 export function capText(text: string): { text: string; complete: boolean } {
   if (text.length <= TEXT_CAP) return { text, complete: true };
   return { text: text.slice(0, TEXT_CAP), complete: false };
+}
+
+const IMAGE_SNIFF: Record<string, string> = { png: "image/png", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
+
+/** Checks an upload and returns its kind and mime type, or throws an agent/user-readable error. */
+export function classifyUpload(name: string, bytes: Uint8Array): { fileKind: "pdf" | "image" | "text"; mimeType: string } {
+  const byName = kindFromName(name);
+  const sniffed = sniffBinary(bytes);
+  if (byName.fileKind === "pdf") {
+    if (sniffed !== "pdf") throw new FsError("UNSUPPORTED", `${name} does not look like a PDF.`);
+    return { fileKind: "pdf", mimeType: "application/pdf" };
+  }
+  if (byName.fileKind === "image") {
+    if (!sniffed || !IMAGE_SNIFF[sniffed]) throw new FsError("UNSUPPORTED", `${name} does not look like a PNG, JPEG, WebP or GIF image.`);
+    return { fileKind: "image", mimeType: IMAGE_SNIFF[sniffed]! };
+  }
+  if (byName.fileKind === "sqlite") throw new FsError("UNSUPPORTED", "SQLite files are created and changed by apps, not uploaded.");
+  if (isKnownTextExtension(name) && !sniffed && looksLikeText(bytes)) return { fileKind: "text", mimeType: byName.mimeType };
+  throw new FsError(
+    "UNSUPPORTED",
+    `${name} cannot be uploaded. Only PDFs, images (png, jpg, webp, gif) and text files (md, txt, csv, json, html, code…) are accepted. Office documents are not supported yet.`,
+  );
+}
+
+/** Text files from banks and Windows programs are often Windows-1252 or UTF-16. Returns the same text as UTF-8 (unchanged if it already is). */
+export function toUtf8(bytes: Uint8Array): Uint8Array {
+  if ((bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0xfe && bytes[1] === 0xff)) {
+    return new TextEncoder().encode(new TextDecoder(bytes[0] === 0xff ? "utf-16le" : "utf-16be").decode(bytes));
+  }
+  if (bytes.includes(0) || looksLikeText(bytes)) return bytes;
+  return new TextEncoder().encode(new TextDecoder("windows-1252").decode(bytes));
 }

@@ -5,6 +5,7 @@ import { enqueue, type Handler, type Job } from "@cw/jobs";
 import { getObject, sha256 } from "@cw/storage";
 import { pdfPages, renderPdfPage } from "./pdf";
 
+export { uprightImage } from "./image";
 export { pdfPages, pdfPagesText, renderPdfPage } from "./pdf";
 
 export const EXTRACT_KINDS = ["extract_pdf", "describe_image", "purpose"] as const;
@@ -36,10 +37,8 @@ async function afterExtraction(nodeId: string, version: number, purpose: string)
   if (!purpose) await enqueue("purpose", { nodeId, version }, { key: `purpose:${nodeId}:${version}` });
 }
 
-export const extractPdf: Handler = async (job) => {
-  const { node, row, nodeId, version } = await load(job);
-  if (!node || !row || node.deletedAt) return;
-  const bytes = await getObject(row.originalKey);
+/** The text of a PDF. Scanned pages go to the vision model (up to a limit); without an API key they are counted as skipped. */
+export async function pdfText(bytes: Uint8Array, contentHash: string, ref: string): Promise<{ text: string; pages: number; ocrPages: number; skippedOcr: number }> {
   const info = await pdfPages(bytes, SCANNED_PAGE_CHARS);
   const pages = info.map((p) => p.text);
   let ocrPages = 0;
@@ -51,12 +50,18 @@ export const extractPdf: Handler = async (job) => {
       continue;
     }
     // Cached by the file's content hash and page number: identical files are never processed twice.
-    pages[i] = await cachedVision(`${row.contentHash}:p${i + 1}`, "ocr_page", async () => transcribePage(await renderPdfPage(bytes, i + 1), node.path));
+    pages[i] = await cachedVision(`${contentHash}:p${i + 1}`, "ocr_page", async () => transcribePage(await renderPdfPage(bytes, i + 1), ref));
     ocrPages++;
   }
-  const text = pages.map((t, i) => `--- Page ${i + 1} ---\n${t.trim()}`).join("\n\n");
+  return { text: pages.map((t, i) => `--- Page ${i + 1} ---\n${t.trim()}`).join("\n\n"), pages: pages.length, ocrPages, skippedOcr };
+}
+
+export const extractPdf: Handler = async (job) => {
+  const { node, row, nodeId, version } = await load(job);
+  if (!node || !row || node.deletedAt) return;
+  const { text, pages, ocrPages, skippedOcr } = await pdfText(await getObject(row.originalKey), row.contentHash, node.path);
   await internal.setVersionText(nodeId, version, text, skippedOcr === 0);
-  await internal.setMeta(nodeId, "extract", { status: "done", version, pages: pages.length, ocrPages, skippedOcr, at: new Date().toISOString() });
+  await internal.setMeta(nodeId, "extract", { status: "done", version, pages, ocrPages, skippedOcr, at: new Date().toISOString() });
   await afterExtraction(nodeId, version, row.purpose);
 };
 
