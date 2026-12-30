@@ -12,6 +12,8 @@ import { Menu } from "./ui";
 interface Props {
   me: Me;
   open: boolean;
+  /** Seen just now: open, and the dashboard shown. */
+  active: boolean;
   onClose: () => void;
   chatId: string | null;
   onChatId: (id: string | null) => void;
@@ -19,7 +21,7 @@ interface Props {
   onTurnEnd: (parts: Part[]) => void;
 }
 
-export function ChatPanel({ me, open, onClose, chatId, onChatId, page, onTurnEnd }: Props) {
+export function ChatPanel({ me, open, active, onClose, chatId, onChatId, page, onTurnEnd }: Props) {
   const [chats, setChats] = useState<Chat[]>([]);
   const [catalog, setCatalog] = useState<ProviderInfo[] | null>(null);
   const panel = useRef<HTMLElement>(null);
@@ -66,7 +68,7 @@ export function ChatPanel({ me, open, onClose, chatId, onChatId, page, onTurnEnd
           <CloseIcon />
         </button>
       </div>
-      <Conversation compact me={me} catalog={catalog} reloadChats={reloadChats} chatId={chatId} onChatId={onChatId} page={page} onTurnEnd={onTurnEnd} />
+      <Conversation compact active={active} me={me} catalog={catalog} reloadChats={reloadChats} chatId={chatId} onChatId={onChatId} page={page} onTurnEnd={onTurnEnd} />
     </aside>
   );
 }

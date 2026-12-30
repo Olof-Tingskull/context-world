@@ -319,3 +319,38 @@ describe("search and grep", () => {
     expect(both).toContain("/anna/private/te.md");
   });
 });
+
+describe("sharing, as the owner sees it", () => {
+  const entry = async (path: string) => (await list(anna.actor, path.slice(0, path.lastIndexOf("/")))).entries.find((e) => e.path === path);
+
+  it("says nothing about what only the owner reaches", async () => {
+    await mkdir(anna.actor, "/anna/open", "Test", { via: "web" });
+    await mkdir(anna.actor, "/anna/open/deep", "Test", { via: "web" });
+    await writeText(anna.actor, "/anna/open/deep/a.md", "a", "new", { via: "web", purpose: "Test" });
+    expect((await entry("/anna/open"))?.sharing).toBeUndefined();
+    expect((await info(anna.actor, "/anna/open")).sharing).toBeUndefined();
+  });
+
+  it("tells shared from public, and where it is set", async () => {
+    await share(anna.actor, "/anna/open", { type: "user", userId: bob.id }, "read");
+    expect((await entry("/anna/open"))?.sharing).toEqual({ level: "shared", own: true, from: "/anna/open", everyone: false, people: 1 });
+    expect((await entry("/anna/open/deep/a.md"))?.sharing).toMatchObject({ level: "shared", own: false, from: "/anna/open" });
+
+    const link = await createShareLink(anna.actor, "/anna/open/deep");
+    expect((await entry("/anna/open"))?.sharing?.level).toBe("shared");
+    expect((await entry("/anna/open/deep"))?.sharing).toMatchObject({ level: "public", own: true, from: "/anna/open/deep", people: 1 });
+    expect((await info(anna.actor, "/anna/open/deep/a.md")).sharing).toMatchObject({ level: "public", own: false, from: "/anna/open/deep" });
+
+    await revokeShareLink(anna.actor, link.id);
+    expect((await entry("/anna/open/deep"))?.sharing).toMatchObject({ level: "shared", own: false });
+  });
+
+  it("does not count a link that has expired, and tells only the owner", async () => {
+    await createShareLink(anna.actor, "/anna/open/deep", "read", { expiresAt: new Date(Date.now() - 1000) });
+    expect((await entry("/anna/open/deep"))?.sharing?.level).toBe("shared");
+    const seen = (await list(bob.actor, "/anna/open")).entries[0];
+    expect(seen?.access).toBe("read");
+    expect(seen?.sharing).toBeUndefined();
+    expect((await info(bob.actor, "/anna/open")).sharing).toBeUndefined();
+  });
+});

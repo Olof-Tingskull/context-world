@@ -37,6 +37,8 @@ export interface ConversationProps {
   chatId: string | null;
   /** The first message of a new chat gave it an id, or (with null) the chat no longer exists. */
   onChatId: (id: string | null) => void;
+  /** Seen just now. A hidden conversation catches up when it is shown again, since it may have gone on elsewhere. */
+  active: boolean;
   /** In a narrow panel, which shows the title itself. */
   compact?: boolean;
   /** The page shown beside the chat, sent along with every message so that "this page" means something. */
@@ -45,7 +47,7 @@ export interface ConversationProps {
   onTurnEnd?: (parts: Part[]) => void;
 }
 
-export function Conversation({ me, catalog, reloadChats, chatId, onChatId, compact, page, onTurnEnd }: ConversationProps) {
+export function Conversation({ me, catalog, reloadChats, chatId, onChatId, active, compact, page, onTurnEnd }: ConversationProps) {
   const [chat, setChat] = useState<Chat | null>(null);
   const [messages, setMessages] = useState<Message[] | null>(chatId ? null : []);
   const [sel, setSel] = useState<Selection | null>(null);
@@ -140,6 +142,25 @@ export function Conversation({ me, catalog, reloadChats, chatId, onChatId, compa
     };
   }, [chatId, follow, compact]);
 
+  const state = useRef({ chatId, running });
+  state.current = { chatId, running };
+  const wasActive = useRef(active);
+  useEffect(() => {
+    const back = active && !wasActive.current;
+    wasActive.current = active;
+    const id = state.current.chatId;
+    if (!back || !id || state.current.running) return;
+    void api
+      .get<{ chat: Chat; messages: Message[] }>(`/chats/${id}`)
+      .then((r) => {
+        if (state.current.chatId !== id || state.current.running) return;
+        setChat(r.chat);
+        setMessages(r.messages);
+        if (r.chat.running) follow(id);
+      })
+      .catch(() => {});
+  }, [active, follow]);
+
   // Keep the newest content in view unless the user scrolled up.
   useEffect(() => {
     const el = scroller.current;
@@ -221,7 +242,7 @@ export function Conversation({ me, catalog, reloadChats, chatId, onChatId, compa
       >
         <div className={`@container mx-auto w-full max-w-3xl px-4 ${compact ? "" : "sm:px-6"} ${empty ? "flex min-h-full flex-col justify-center py-8 sm:pb-24" : "py-6"}`}>
           {messages === null ? (
-            <div className="flex flex-col gap-6">
+            <div className="appear-late flex flex-col gap-6">
               <Skeleton className="ml-auto h-10 w-2/3 rounded-2xl" />
               <div className="flex flex-col gap-2">
                 <Skeleton className="h-4 w-5/6" />

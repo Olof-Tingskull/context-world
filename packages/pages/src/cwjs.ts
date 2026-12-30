@@ -2,7 +2,7 @@ import { env } from "@cw/config";
 
 /**
  * /cw.js on every pages origin: what a user's dashboard uses to work with their files. The page asks the web app that
- * frames it (apps/web/app/dashboard), which acts as the logged-in user. It also says which file it is, for the chat beside it. Pages opened any other way get NO_DASHBOARD.
+ * frames it (apps/web/components/Dashboard.tsx), which acts as the logged-in user. It also says which file it is, for the chat beside it. Pages opened any other way get NO_DASHBOARD.
  */
 export const cwJs = (): string => `// context-world client for dashboard.html
 (() => {

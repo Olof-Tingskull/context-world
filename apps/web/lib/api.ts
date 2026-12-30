@@ -40,6 +40,9 @@ export const api = {
   upload: <T>(path: string, form: FormData) => fetch(`/api${path}`, { method: "POST", credentials: "same-origin", body: form }).then((r) => handle<T>(r)),
 };
 
+/** What the file picker offers; the server decides what it accepts. */
+export const UPLOAD_ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.gif,.md,.txt,.csv,.json,.html,.css,.js,.ts";
+
 export function rawUrl(path: string, version?: number, download = false): string {
   return `/api/fs/raw${qs({ path, version, download: download ? 1 : undefined })}`;
 }
@@ -49,6 +52,15 @@ export interface Me {
   providers: string[];
   devLogin: boolean;
   publicUrl: string;
+}
+
+/** Who else reaches something of yours (see packages/fs/src/sharing.ts). */
+export interface Sharing {
+  level: "public" | "shared";
+  own: boolean;
+  from: string;
+  everyone: boolean;
+  people: number;
 }
 
 export interface ListEntry {
@@ -61,6 +73,8 @@ export interface ListEntry {
   bytes?: number;
   access: "owner" | "write" | "read" | "use" | "none";
   locked?: boolean;
+  /** Yours, and reached by others too. */
+  sharing?: Sharing;
   updatedAt: string;
   app?: { status?: string; url?: string; error?: string };
   children?: ListEntry[];
@@ -88,6 +102,7 @@ export interface Info {
   app: { status?: string; url?: string; error?: string; version?: number; name?: string; builtAt?: string; api?: string[]; files?: { handler: string } | null } | null;
   owner: string;
   acl?: { principal: string; principalType: string; access: string }[];
+  sharing?: Sharing;
   links?: { id: string; token: string; access: string; url: string; createdAt: string }[];
 }
 

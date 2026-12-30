@@ -97,6 +97,7 @@ const ui = (d: ReactNode) =>
 export const MenuIcon = ui(<path d="M4 6h16M4 12h16M4 18h16" />);
 export const CloseIcon = ui(<path d="M6 6l12 12M18 6 6 18" />);
 export const FolderPlusIcon = ui(<><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.25l2 2h8.75A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" /><path d="M12 11v5M9.5 13.5h5" /></>);
+export const FolderUpIcon = ui(<><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.25l2 2h8.75A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" /><path d="M12 16.5v-5.5M9.5 13.2 12 10.7l2.5 2.5" /></>);
 export const FilePlusIcon = ui(<>{FILE_OUTLINE}<path d="M12 11v6M9 14h6" /></>);
 export const UploadIcon = ui(<><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5" /><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" /></>);
 export const DownloadIcon = ui(<><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5" /><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" /></>);
@@ -110,6 +111,7 @@ export const CopyIcon = ui(<><rect x="8" y="8" width="12" height="12" rx="2" /><
 export const CheckIcon = ui(<path d="m5 12.5 4.5 4.5L19 7.5" />);
 export const LockIcon = ui(<><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>);
 export const ArrowLeftIcon = ui(<path d="M19 12H5M11 6l-6 6 6 6" />);
+export const ArrowRightIcon = ui(<path d="M5 12h14M13 6l6 6-6 6" />);
 export const AlertIcon = ui(<><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5M12 16h.01" /></>);
 export const CodeIcon = ui(<path d="m8 8-4 4 4 4M16 8l4 4-4 4" />);
 export const EyeIcon = ui(<><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>);

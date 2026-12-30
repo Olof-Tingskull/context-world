@@ -10,7 +10,7 @@ export function Spinner({ className = "" }: { className?: string }) {
 /** Centered spinner for a whole page or panel while it loads. */
 export function Loading({ label = "Loading…", className = "" }: { label?: string; className?: string }) {
   return (
-    <div className={`flex items-center justify-center gap-2 py-16 text-sm text-stone-400 ${className}`} role="status">
+    <div className={`appear-late flex items-center justify-center gap-2 py-16 text-sm text-stone-400 ${className}`} role="status">
       <Spinner />
       {label}
     </div>

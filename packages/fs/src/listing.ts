@@ -5,6 +5,7 @@ import type { Actor } from "./actor";
 import { FsError } from "./errors";
 import { ancestorPaths, isUnder, normalizePath } from "./paths";
 import { likePrefix, loadAcl, loadDescendants, type NodeRow, resolvePath } from "./repo";
+import { loadLinked, type Sharing, sharingOf } from "./sharing";
 
 export type AccessLabel = "owner" | "write" | "read" | "use" | "none";
 
@@ -23,6 +24,8 @@ export interface ListEntry {
   bytes?: number;
   access: AccessLabel;
   locked?: boolean;
+  /** Only for the owner, and only when someone else reaches it. */
+  sharing?: Sharing;
   updatedAt: string;
   /** App status (folders that are apps). */
   app?: { status?: unknown; url?: unknown; error?: unknown };
@@ -75,7 +78,9 @@ export async function list(actor: Actor, path = "/", depth = 1, db: Db = getDb()
 
   const descendants = await loadDescendants(db, p, levels);
   for (const n of descendants) byLower.set(n.path.toLowerCase(), n);
-  const acl = await loadAcl(db, [...byLower.values()].map((n) => n.id));
+  const ids = [...byLower.values()].map((n) => n.id);
+  const acl = await loadAcl(db, ids);
+  const linked = actor.kind === "user" ? await loadLinked(db, ids) : new Set<string>();
 
   const fileIds = descendants.filter((n) => n.kind === "file").map((n) => n.id);
   const sizes = new Map<string, number>();
@@ -87,10 +92,8 @@ export async function list(actor: Actor, path = "/", depth = 1, db: Db = getDb()
     for (const r of rows) sizes.set(r.nodeId, r.bytes);
   }
 
-  const effOf = (n: NodeRow): Effective => {
-    const chain = ancestorPaths(n.path).map((a) => byLower.get(a.toLowerCase())!);
-    return resolveAccess(actor, chain, acl);
-  };
+  const chainOf = (n: NodeRow) => ancestorPaths(n.path).map((a) => byLower.get(a.toLowerCase())!);
+  const effOf = (n: NodeRow): Effective => resolveAccess(actor, chainOf(n), acl);
 
   const entries = new Map<string, ListEntry>();
   const roots: ListEntry[] = [];
@@ -112,6 +115,7 @@ export async function list(actor: Actor, path = "/", depth = 1, db: Db = getDb()
       updatedAt: n.updatedAt.toISOString(),
     };
     if (n.locked) entry.locked = true;
+    if (eff.owner && actor.kind === "user") entry.sharing = sharingOf(chainOf(n), acl, linked);
     if (n.kind === "file") {
       entry.fileKind = n.fileKind;
       entry.version = n.currentVersion;

@@ -4,13 +4,15 @@
 // The chat can be opened beside it: it is told which page is shown, and the page is brought up to date when it has answered.
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChatPanel } from "@/components/ChatPanel";
 import { FilesNav } from "@/components/FilesNav";
 import { ChatPanelIcon } from "@/components/Icons";
-import { TopBar } from "@/components/TopBar";
 import { Alert, Loading } from "@/components/ui";
-import { api, type Me } from "@/lib/api";
+import { api } from "@/lib/api";
 import type { Part } from "@/lib/chat";
+import { fileHref } from "@/lib/paths";
+import { useShell } from "@/lib/shell";
 
 interface Call {
   cw: "call";
@@ -18,6 +20,9 @@ interface Call {
   op: string;
   args: { path?: unknown; sql?: unknown; params?: unknown };
 }
+
+/** Tells the page in the frame that files have changed (packages/pages/src/cwjs.ts). */
+const tellChanged = (frame: HTMLIFrameElement) => frame.contentWindow?.postMessage({ cw: "changed" }, new URL(frame.src).origin);
 
 const CHAT_KEY = "cw.dashboard.chat";
 /** Tools that change no files, so the page beside the chat is still right. */
@@ -36,32 +41,19 @@ function position(): Promise<{ lat: number; lon: number; accuracy: number }> {
   });
 }
 
-export default function DashboardPage() {
+export function Dashboard({ active }: { active: boolean }) {
   const router = useRouter();
-  const [me, setMe] = useState<Me | null>(null);
-  const handle = me?.user?.handle ?? null;
+  const { me, handle, navOpen, setNavOpen, actions, onDashboard } = useShell();
   // `load` counts the loads, so that loading the same address again makes a new frame.
   const [page, setPage] = useState<{ url: string; load: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [chat, setChat] = useState<{ open: boolean; id: string | null }>({ open: false, id: null });
   const [chatUsed, setChatUsed] = useState(false);
-  const [navOpen, setNavOpen] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
   /** The file in the frame: links lead away from dashboard.html. Null when the page there has not said which it is. */
   const shown = useRef<{ path: string; version: number | null } | null>(null);
   /** Whether `shown` is about the document now loading: we put it there, or it has introduced itself. */
   const known = useRef(false);
-
-  useEffect(() => {
-    api
-      .get<Me>("/me")
-      .then((m) => {
-        if (!m.user) router.replace("/login?return=/dashboard");
-        else if (!m.user.handle) router.replace("/");
-        else setMe(m);
-      })
-      .catch((err: Error) => setError(err.message));
-  }, [router]);
 
   const versionOf = async (path: string) => (await api.get<{ node: { version: number } }>("/fs/info", { path })).node.version;
 
@@ -79,10 +71,10 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    if (handle) void show(`/${handle}/dashboard.html`);
+    void show(`/${handle}/dashboard.html`);
   }, [handle, show]);
 
-  // Loads the page again when the app is brought back and an agent has changed the file meanwhile.
+  // Loads the page again when the dashboard or the app is brought back and an agent has changed the file meanwhile.
   useEffect(() => {
     const check = async () => {
       const at = shown.current;
@@ -92,9 +84,13 @@ export default function DashboardPage() {
       if (at.version === null) at.version = version;
       else if (version !== at.version) void show(at.path);
     };
+    if (!active) return;
+    // Back from another section: the page is still there, and is told to look at its data again.
+    void check();
+    if (frame.current) tellChanged(frame.current);
     document.addEventListener("visibilitychange", check);
     return () => document.removeEventListener("visibilitychange", check);
-  }, [show]);
+  }, [active, show]);
 
   // The chat's state is remembered in this browser. On a phone it covers the page, so there it starts closed.
   useEffect(() => {
@@ -130,21 +126,21 @@ export default function DashboardPage() {
         return c.name !== "execute" && !!at && (path === at || (!!folder && path.startsWith(folder)));
       });
       if (reload) void show(shown.current!.path);
-      else if (frame.current) frame.current.contentWindow?.postMessage({ cw: "changed" }, new URL(frame.current.src).origin);
+      else if (frame.current) tellChanged(frame.current);
     },
     [show],
   );
 
   const url = page?.url ?? null;
   useEffect(() => {
-    if (!url || !handle) return;
+    if (!url) return;
     const origin = new URL(url).origin;
     const answer = async ({ op, args }: Call): Promise<unknown> => {
       if (op === "position") return position();
       const path = String(args?.path ?? "");
       // Only the user's own files, whatever else they may write to.
       if (!path.toLowerCase().startsWith(`/${handle}/`) || path.includes("..")) throw failure("FORBIDDEN", `The dashboard reaches only files under /${handle}.`);
-      if (op === "open") return router.push(`/f${path.split("/").map(encodeURIComponent).join("/")}`);
+      if (op === "open") return router.push(fileHref(path));
       const body = { path, sql: args.sql, params: args.params };
       if (op === "execute") return api.send("POST", "/fs/execute", body);
       if (op !== "query") throw failure("INVALID", `Unknown call: ${op}`);
@@ -171,22 +167,20 @@ export default function DashboardPage() {
     return () => window.removeEventListener("message", onMessage);
   }, [url, handle, router]);
 
-  if (!me || !handle) return error ? <Alert className="m-4">{error}</Alert> : <Loading className="h-full" />;
   const home = `/${handle}/dashboard.html`;
+  onDashboard.current = () => shown.current?.path !== home && void show(home);
   const label = chat.open ? "Close the chat" : "Chat beside the dashboard";
   return (
     <div className="flex h-full flex-col">
-      <TopBar
-        handle={handle}
-        onMenu={() => setNavOpen(true)}
-        onDashboard={() => shown.current?.path !== home && void show(home)}
-        actions={
+      {active &&
+        actions &&
+        createPortal(
           <button className={`btn-icon ${chat.open ? "bg-stone-100 text-stone-900" : ""}`} onClick={() => changeChat({ open: !chat.open })} aria-pressed={chat.open} aria-label={label} title={label}>
             <ChatPanelIcon className="h-5 w-5" />
-          </button>
-        }
-      />
-      <FilesNav drawerOnly open={navOpen} onClose={() => setNavOpen(false)} selected={`/${handle}`} refreshKey="" />
+          </button>,
+          actions,
+        )}
+      <FilesNav drawerOnly open={active && navOpen} onClose={() => setNavOpen(false)} selected={`/${handle}`} />
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
           {error && <Alert className="m-4">{error}</Alert>}
@@ -212,6 +206,7 @@ export default function DashboardPage() {
           <ChatPanel
             me={me}
             open={chat.open}
+            active={active && chat.open}
             onClose={() => changeChat({ open: false })}
             chatId={chat.id}
             onChatId={(id) => changeChat({ id })}
