@@ -1,4 +1,6 @@
-name: context-world
+# Local development only. Not the name in compose.prod.yaml: with the same one, starting this on the home lab would open
+# production's database volume in a second Postgres.
+name: context-world-dev
 
 services:
   postgres:

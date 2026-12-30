@@ -33,9 +33,19 @@ Open `/<your-handle>/apps/ekonomi` in the web UI. Drop CSV exports from the bank
 
 ## Production (home lab)
 
-`./deploy.sh` sends the code to `home-lab:~/projects/context-world`, builds it and restarts it with `compose.prod.yaml`. It is reached only through the Cloudflare tunnel, at https://context-world.oloftingskull.com.
+The server has a git checkout in `~/projects/context-world`. `deploy.sh` runs there: it fetches `main` from GitHub, builds it and restarts it with `compose.prod.yaml`. Push first, then deploy from any computer:
 
-- Settings live in `.env` on the server. Passwords and signing keys are created the first time. Set others with `./deploy.sh set GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET` (typing is hidden).
+```bash
+ssh -t home-lab projects/context-world/deploy.sh
+```
+
+It stops if the checkout has uncommitted changes or commits that are not on GitHub, so what runs is always a commit there. To go back, `git revert` the commit, push and deploy again.
+
+Do not develop in that checkout: its `.env` holds the production secrets. Use a second clone with its own `.env`.
+
+The site is reached only through the Cloudflare tunnel, at https://context-world.oloftingskull.com.
+
+- Settings live in `.env` on the server. Passwords and signing keys are created the first time. Set others on the server with `./deploy.sh set GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET` (typing is hidden).
 - The AI chat runs Claude Code inside the server container, on your own Claude subscription. Sign it in once (open the link it prints, then paste the code back):
 
   ```bash
@@ -54,7 +64,7 @@ The `backup` service (`deploy/backup`) saves the database and all stored files e
 - Settings in the server's `.env`: `BACKUP_REPOSITORY` (`s3:https://<account id>.eu.r2.cloudflarestorage.com/context-world-backup`), `BACKUP_ALERT_HANDLE`, and an R2 key that reaches only that bucket: `./deploy.sh set BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY`.
 - **`BACKUP_PASSWORD` is created on the server and is needed to read the backups. Keep a copy in a password manager**: without it they are worthless if the server is lost.
 - By hand: `docker compose -f compose.prod.yaml --profile backup exec backup backup run` (or `verify`).
-- To restore on a new server: put the same `.env` values there, deploy, run `backup restore` in the service, then `pg_restore --clean --if-exists -d "$DATABASE_URL" /work/restore/db.dump` and `rclone copy /work/restore/objects` to the `context-world` bucket.
+- To restore on a new server: clone the repository there, put the same values in `.env`, deploy (`DEPLOY_HOST=<its hostname> ./deploy.sh`), run `backup restore` in the service, then `pg_restore --clean --if-exists -d "$DATABASE_URL" /work/restore/db.dump` and `rclone copy /work/restore/objects` to the `context-world` bucket.
 
 ## Connect Claude
 

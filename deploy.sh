@@ -1,49 +1,73 @@
 #!/usr/bin/env bash
-# Sends the code to the home lab and rebuilds. The database, files and .env on the server are left alone.
+# Runs on the home lab, in its git checkout: fetches main from GitHub, rebuilds and restarts.
+# What runs is always a commit on GitHub. The database, files and .env are left alone.
 #   ./deploy.sh                  deploy
-#   ./deploy.sh set NAME...      ask for settings (typing is hidden), save them in the server's .env and restart
+#   ./deploy.sh set NAME...      ask for settings (typing is hidden), save them in .env and restart
+# From another computer: ssh -t home-lab projects/context-world/deploy.sh
 set -euo pipefail
-HOST="${HOST:-home-lab}"
-DIR="${DIR:-projects/context-world}"
 cd "$(dirname "$0")"
+umask 022
 
-up='P=""; grep -qs "^TUNNEL_TOKEN=." .env && P="--profile tunnel"
-  grep -qs "^BACKUP_S3_SECRET_KEY=." .env && P="$P --profile backup"
-  docker compose -f compose.prod.yaml $P up -d --remove-orphans'
+fail() { echo "$*" >&2; exit 1; }
 
-if [[ "${1:-}" == "set" ]]; then
+# Anywhere else this would create production secrets in a development .env and start a second copy.
+SERVER="${DEPLOY_HOST:-home-lab}"
+[[ "$(hostname)" == "$SERVER" ]] ||
+  fail "This is not $SERVER. Run: ssh -t $SERVER projects/context-world/deploy.sh (on a new server, set DEPLOY_HOST to its hostname)."
+
+compose() { docker compose -f compose.prod.yaml "$@"; }
+has() { grep -qs "^$1=." .env; }
+up() {
+  local profiles=()
+  if has TUNNEL_TOKEN; then profiles+=(--profile tunnel); fi
+  if has BACKUP_S3_SECRET_KEY; then profiles+=(--profile backup); fi
+  compose ${profiles[@]+"${profiles[@]}"} up -d --remove-orphans
+}
+
+case "${1:-}" in
+set)
   shift
+  [[ $# -gt 0 ]] || fail "Name at least one setting: ./deploy.sh set NAME..."
   lines=""
   for name in "$@"; do
-    [[ "$name" =~ ^[A-Z][A-Z0-9_]*$ ]] || { echo "Not a setting name: $name"; exit 1; }
+    [[ "$name" =~ ^[A-Z][A-Z0-9_]*$ ]] || fail "Not a setting name: $name"
     read -rsp "$name: " value; echo
-    [[ "$value" =~ ^[A-Za-z0-9._:/+=-]+$ ]] || { echo "Empty or unexpected characters. Nothing was saved."; exit 1; }
+    [[ "$value" =~ ^[A-Za-z0-9._:/+=-]+$ ]] || fail "Empty or unexpected characters. Nothing was saved."
     lines+="$name=$value"$'\n'
   done
-  # Values travel on stdin so they never show up in a process list.
-  printf '%s' "$lines" | ssh "$HOST" "set -e; cd $DIR; umask 077; new=\$(cat); touch .env
-  names=\$(printf '%s\n' \"\$new\" | cut -d= -f1 | paste -sd'|' -)
-  { grep -vE \"^(\$names)=\" .env || true; printf '%s\n' \"\$new\"; } > .env.new && mv .env.new .env
-  $up"
-  exit
-fi
+  names=$(IFS='|'; echo "$*")
+  touch .env
+  # printf is built into the shell, so the values never show up in a process list.
+  (umask 077; { grep -vE "^($names)=" .env || true; printf '%s' "$lines"; } > .env.new)
+  mv .env.new .env
+  up
+  ;;
 
-# Unpacked next to the running copy and then swapped in, so files deleted here disappear there too. .env is carried over.
-COPYFILE_DISABLE=1 tar --no-xattrs -cz --exclude node_modules --exclude .next --exclude ./.data --exclude './.env*' \
-  --exclude .git --exclude .claude --exclude .DS_Store --exclude '*.tsbuildinfo' -f - . |
-  ssh "$HOST" "set -e; umask 022; rm -rf $DIR.new; mkdir -p $DIR $DIR.new; tar -xzf - -C $DIR.new
-  test -f $DIR.new/compose.prod.yaml
-  if [ -f $DIR/.env ]; then cp -p $DIR/.env $DIR.new/.env; fi
-  rm -rf $DIR.old; mv $DIR $DIR.old; mv $DIR.new $DIR; rm -rf $DIR.old"
-ssh "$HOST" "set -e; umask 022; cd $DIR; touch .env; chmod 600 .env
+"")
+  [[ "$(git symbolic-ref --short -q HEAD)" == main ]] || fail "Not on main. Nothing was deployed. Run: git switch main"
+  # The image is built from the folder, so anything uncommitted would go live without being on GitHub.
+  [[ -z "$(git status --porcelain)" ]] || { git status --short; fail "Uncommitted changes. Nothing was deployed. Commit and push them first."; }
+  git pull --ff-only origin main
+  [[ "$(git rev-parse HEAD)" == "$(git rev-parse FETCH_HEAD)" ]] || fail "Commits here are not on GitHub. Nothing was deployed. Run: git push"
+  # The pull may have changed this script: go on with the new one.
+  exec ./deploy.sh --build
+  ;;
+
+--build) # The second half of a deploy, never run by hand.
+  touch .env; chmod 600 .env
   # Passwords and signing keys are created the first time.
   for name in POSTGRES_PASSWORD S3_SECRET_KEY BETTER_AUTH_SECRET INTERNAL_SECRET BACKUP_PASSWORD; do
-    grep -qs \"^\$name=.\" .env || echo \"\$name=\$(openssl rand -hex 32)\" >> .env
+    has "$name" || echo "$name=$(openssl rand -hex 32)" >> .env
   done
   chmod 644 deploy/cloudflared.yml
-  docker compose -f compose.prod.yaml --profile backup build
-  $up
+  compose --profile backup build
+  up
   # Picks up a changed deploy/cloudflared.yml.
-  if grep -qs \"^TUNNEL_TOKEN=.\" .env; then docker compose -f compose.prod.yaml \$P restart tunnel; fi
+  if has TUNNEL_TOKEN; then compose --profile tunnel restart tunnel; fi
   docker image prune -f >/dev/null
-  docker compose -f compose.prod.yaml ps -a --format '{{.Service}}: {{.Status}}'"
+  compose ps -a --format '{{.Service}}: {{.Status}}'
+  echo "Deployed $(git log -1 --format='%h %s')"
+  ;;
+
+*) fail "Unknown command: $1. Use ./deploy.sh or ./deploy.sh set NAME..." ;;
+esac
