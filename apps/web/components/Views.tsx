@@ -27,7 +27,7 @@ import {
   PlugIcon,
   UploadIcon,
 } from "./Icons";
-import { Alert, Badge, EmptyState, Loading, Menu, relativeTime, Skeleton, Spinner } from "./ui";
+import { Alert, Badge, EmptyState, Loading, Menu, relativeTime, Spinner } from "./ui";
 
 export function parentOf(path: string): string {
   const i = path.lastIndexOf("/");
@@ -80,41 +80,19 @@ function AppPanel({ info }: { info: Info }) {
   );
 }
 
-function ListingSkeleton() {
-  return (
-    <div className="card divide-y divide-stone-100" aria-label="Loading">
-      {[0, 1, 2, 3, 4].map((i) => (
-        <div key={i} className="flex items-center gap-3 px-4 py-3">
-          <Skeleton className="h-4 w-4" />
-          <Skeleton className="h-4 w-40" />
-          <Skeleton className="ml-6 hidden h-4 w-72 md:block" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function accessLabel(a: ListEntry["access"]) {
   if (a === "owner") return <span className="text-stone-400">owner</span>;
   return <Badge tone={a === "write" ? "indigo" : a === "none" ? "neutral" : "amber"}>{a}</Badge>;
 }
 
-export function FolderView({ path, info, onChanged }: { path: string; info: Info; onChanged: () => void }) {
+/** A folder. `entries` is null when they could not be listed (`loadError` says why). */
+export function FolderView({ path, info, entries, loadError, onChanged }: { path: string; info: Info; entries: ListEntry[] | null; loadError: string | null; onChanged: () => void }) {
   const router = useRouter();
-  const [entries, setEntries] = useState<ListEntry[] | null>(null);
   const [dialog, setDialog] = useState<"folder" | "file" | "share" | "trash" | null>(null);
   const [drag, setDrag] = useState(false);
   const [uploading, setUploading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-
-  const load = useCallback(() => {
-    api
-      .get<{ entries: ListEntry[] }>("/fs/list", { path, depth: 1 })
-      .then((r) => setEntries(r.entries))
-      .catch((e) => setError(errorText(e)));
-  }, [path]);
-  useEffect(load, [load]);
 
   async function upload(files: FileList | File[]) {
     const list = Array.from(files);
@@ -126,7 +104,6 @@ export function FolderView({ path, info, onChanged }: { path: string; info: Info
     for (const f of list) form.append("files", f, f.name);
     try {
       await api.upload("/fs/upload", form);
-      load();
       onChanged();
     } catch (err) {
       setError(errorText(err));
@@ -200,10 +177,8 @@ export function FolderView({ path, info, onChanged }: { path: string; info: Info
           </span>
         </Alert>
       )}
-      {error && <Alert className="mb-3">{error}</Alert>}
-      {!entries ? (
-        error ? null : <ListingSkeleton />
-      ) : entries.length === 0 ? (
+      {(error ?? loadError) && <Alert className="mb-3">{error ?? loadError}</Alert>}
+      {!entries ? null : entries.length === 0 ? (
         <EmptyState icon={<FolderIcon className="h-5 w-5" />} title="This folder is empty">
           {canWrite ? (
             <>
@@ -293,7 +268,6 @@ export function FolderView({ path, info, onChanged }: { path: string; info: Info
           onClose={() => setDialog(null)}
           onSubmit={async (v) => {
             await api.send("POST", "/fs/mkdir", { path: `${path}/${v.name}`, purpose: v.purpose });
-            load();
             onChanged();
           }}
         />
@@ -310,13 +284,12 @@ export function FolderView({ path, info, onChanged }: { path: string; info: Info
           onSubmit={async (v) => {
             const p = `${path}/${v.name}`;
             await api.send("PUT", "/fs/write", { path: p, content: "", expectedVersion: "new", purpose: v.purpose });
-            onChanged();
             router.push(`/f${p}?edit=1`);
           }}
         />
       )}
       {dialog === "share" && <ShareDialog path={path} onClose={() => setDialog(null)} />}
-      {dialog === "trash" && <TrashDialog path={path} onClose={() => setDialog(null)} onRestored={() => (load(), onChanged())} />}
+      {dialog === "trash" && <TrashDialog path={path} onClose={() => setDialog(null)} onRestored={onChanged} />}
     </div>
   );
 }
@@ -500,34 +473,41 @@ function HistoryDialog({ path, onPick, onClose }: { path: string; onPick: (v: nu
   );
 }
 
-export function FileView({ path, info, onChanged, startEditing }: { path: string; info: Info; onChanged: () => void; startEditing: boolean }) {
+interface FileViewProps {
+  path: string;
+  info: Info;
+  /** The content of the current version; null when it could not be read (`loadError` says why). */
+  current: ReadResult | null;
+  loadError: string | null;
+  onChanged: () => void;
+  startEditing: boolean;
+}
+
+export function FileView({ path, info, current, loadError, onChanged, startEditing }: FileViewProps) {
   const router = useRouter();
   const [version, setVersion] = useState<number | undefined>(undefined);
-  const [data, setData] = useState<ReadResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
+  const [data, setData] = useState<ReadResult | null>(current);
+  const [error, setError] = useState<string | null>(loadError);
+  const [editing, setEditing] = useState(startEditing && !!current && info.node.fileKind === "text");
   const [saving, setSaving] = useState(false);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(current?.text ?? "");
   const [dialog, setDialog] = useState<"share" | "history" | "rename" | "purpose" | null>(null);
   const [mode, setMode] = useState<"rendered" | "source">("rendered");
   const node = info.node;
   const isHtml = node.mimeType === "text/html";
   const isMd = node.mimeType === "text/markdown";
 
-  const load = useCallback(() => {
+  /** Shows another version, or the current one again (undefined). */
+  async function pick(v: number | undefined) {
     setError(null);
-    api
-      .get<ReadResult>("/fs/read", { path, version })
-      .then((r) => {
-        setData(r);
-        if (startEditing && version === undefined && node.fileKind === "text") {
-          setDraft(r.text ?? "");
-          setEditing(true);
-        }
-      })
-      .catch((e) => setError(errorText(e)));
-  }, [path, version, startEditing, node.fileKind]);
-  useEffect(load, [load]);
+    try {
+      const next = v === undefined || v === node.version ? current : await api.get<ReadResult>("/fs/read", { path, version: v });
+      setVersion(v);
+      setData(next);
+    } catch (err) {
+      setError(errorText(err));
+    }
+  }
 
   async function save() {
     if (!data || saving) return;
@@ -535,9 +515,11 @@ export function FileView({ path, info, onChanged, startEditing }: { path: string
     setSaving(true);
     try {
       await api.send("PUT", "/fs/write", { path, content: draft, expectedVersion: info.node.version });
+      setData({ ...data, text: draft });
       setEditing(false);
+      // Drops ?edit=1 at once, so that the file does not open in the editor again when it is reloaded.
+      window.history.replaceState(null, "", window.location.pathname);
       onChanged();
-      router.replace(`/f${path}`);
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -548,7 +530,6 @@ export function FileView({ path, info, onChanged, startEditing }: { path: string
   async function del() {
     if (!confirm(`Move ${path} to the trash?`)) return;
     await api.send("POST", "/fs/remove", { path });
-    onChanged();
     router.push(`/f${parentOf(path)}`);
   }
 
@@ -617,22 +598,14 @@ export function FileView({ path, info, onChanged, startEditing }: { path: string
       {old && (
         <Alert tone="warning" className="mb-3">
           Viewing v{version}. The current version is v{node.version}.{" "}
-          <button className="font-medium underline" onClick={() => setVersion(undefined)}>
+          <button className="font-medium underline" onClick={() => pick(undefined)}>
             Back to current
           </button>
         </Alert>
       )}
       {error && <Alert className="mb-3">{error}</Alert>}
       <div className="flex min-h-0 flex-1 flex-col">
-        {!data ? (
-          error ? null : (
-            <div className="card flex flex-col gap-3 p-6">
-              <Skeleton className="h-4 w-1/3" />
-              <Skeleton className="h-4 w-5/6" />
-              <Skeleton className="h-4 w-2/3" />
-            </div>
-          )
-        ) : editing ? (
+        {!data ? null : editing ? (
           <textarea
             className="card min-h-[60vh] w-full flex-1 resize-y p-4 font-mono text-[13px] leading-6 outline-none focus:border-indigo-400 focus:ring-3 focus:ring-indigo-100"
             value={draft}
@@ -686,7 +659,7 @@ export function FileView({ path, info, onChanged, startEditing }: { path: string
         )}
       </div>
       {dialog === "share" && <ShareDialog path={path} onClose={() => setDialog(null)} />}
-      {dialog === "history" && <HistoryDialog path={path} onPick={setVersion} onClose={() => setDialog(null)} />}
+      {dialog === "history" && <HistoryDialog path={path} onPick={pick} onClose={() => setDialog(null)} />}
       {dialog === "rename" && (
         <PromptDialog
           title="Rename or move"
@@ -695,7 +668,6 @@ export function FileView({ path, info, onChanged, startEditing }: { path: string
           onClose={() => setDialog(null)}
           onSubmit={async (v) => {
             await api.send("POST", "/fs/move", { from: path, to: v.to });
-            onChanged();
             router.push(`/f${v.to}`);
           }}
         />

@@ -94,7 +94,6 @@ const ui = (d: ReactNode) =>
     return <Svg className={className}>{d}</Svg>;
   };
 
-export const SearchIcon = ui(<><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>);
 export const MenuIcon = ui(<path d="M4 6h16M4 12h16M4 18h16" />);
 export const CloseIcon = ui(<path d="M6 6l12 12M18 6 6 18" />);
 export const FolderPlusIcon = ui(<><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.25l2 2h8.75A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" /><path d="M12 11v5M9.5 13.5h5" /></>);

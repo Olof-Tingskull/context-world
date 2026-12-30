@@ -5,7 +5,7 @@ import { api, type ListEntry } from "@/lib/api";
 import { ChevronIcon, EntryIcon } from "./Icons";
 import { Skeleton } from "./ui";
 
-function Node({ entry, selected, depth, refreshKey }: { entry: ListEntry; selected: string; depth: number; refreshKey: number }) {
+function Node({ entry, selected, depth, refreshKey }: { entry: ListEntry; selected: string; depth: number; refreshKey: string }) {
   const isAncestor = selected.toLowerCase() === entry.path.toLowerCase() || selected.toLowerCase().startsWith(entry.path.toLowerCase() + "/");
   const [open, setOpen] = useState(isAncestor);
   const [children, setChildren] = useState<ListEntry[] | null>(null);
@@ -57,7 +57,7 @@ function Node({ entry, selected, depth, refreshKey }: { entry: ListEntry; select
   );
 }
 
-export function Tree({ selected, refreshKey }: { selected: string; refreshKey: number }) {
+export function Tree({ selected, refreshKey }: { selected: string; refreshKey: string }) {
   const [roots, setRoots] = useState<ListEntry[] | null>(null);
   useEffect(() => {
     api.get<{ entries: ListEntry[] }>("/fs/list", { path: "/", depth: 1 }).then((r) => setRoots(r.entries));

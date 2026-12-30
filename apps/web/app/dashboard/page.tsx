@@ -5,6 +5,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatPanel } from "@/components/ChatPanel";
+import { FilesNav } from "@/components/FilesNav";
 import { ChatPanelIcon } from "@/components/Icons";
 import { TopBar } from "@/components/TopBar";
 import { Alert, Loading } from "@/components/ui";
@@ -44,6 +45,7 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const [chat, setChat] = useState<{ open: boolean; id: string | null }>({ open: false, id: null });
   const [chatUsed, setChatUsed] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
   /** The file in the frame: links lead away from dashboard.html. Null when the page there has not said which it is. */
   const shown = useRef<{ path: string; version: number | null } | null>(null);
@@ -176,6 +178,7 @@ export default function DashboardPage() {
     <div className="flex h-full flex-col">
       <TopBar
         handle={handle}
+        onMenu={() => setNavOpen(true)}
         onDashboard={() => shown.current?.path !== home && void show(home)}
         actions={
           <button className={`btn-icon ${chat.open ? "bg-stone-100 text-stone-900" : ""}`} onClick={() => changeChat({ open: !chat.open })} aria-pressed={chat.open} aria-label={label} title={label}>
@@ -183,6 +186,7 @@ export default function DashboardPage() {
           </button>
         }
       />
+      <FilesNav drawerOnly open={navOpen} onClose={() => setNavOpen(false)} selected={`/${handle}`} refreshKey="" />
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
           {error && <Alert className="m-4">{error}</Alert>}
