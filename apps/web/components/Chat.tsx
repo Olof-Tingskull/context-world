@@ -1,10 +1,13 @@
 "use client";
 // Presentational pieces of the chat: messages, thinking, tool cards, the composer and the model picker.
+import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Message, Part, Provider, ProviderInfo } from "@/lib/chat";
-import { BrainIcon, CheckIcon, ChevronIcon, CloseIcon, SendIcon, SparkIcon, StopIcon, WrenchIcon } from "./Icons";
+import { chatUrl, internalHref, wrapSpacedPaths } from "@/lib/chat-links";
+import { BrainIcon, CheckIcon, ChevronIcon, CloseIcon, SendIcon, SparkIcon, StopIcon, UploadIcon, WrenchIcon } from "./Icons";
+import { UPLOAD_ACCEPT } from "@/lib/api";
 import { Alert, CopyButton, Spinner } from "./ui";
 
 export const PROVIDER_STYLE: Record<Provider, { dot: string; text: string; ring: string }> = {
@@ -23,11 +26,22 @@ export function ProviderMark({ provider, className = "" }: { provider: string | 
 
 // ---------- Parts ----------
 
+/** Tree paths open in the file browser; everything else in a new tab. */
+function ChatLink({ href = "", children }: { href?: string; children?: ReactNode }) {
+  const internal = internalHref(href);
+  if (internal) return <Link href={internal}>{children}</Link>;
+  return (
+    <a href={href} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  );
+}
+
 function Markdown({ text }: { text: string }) {
   return (
     <div className="prose-cw chat-md min-w-0 break-words">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer">{children}</a> }}>
-        {text}
+      <ReactMarkdown remarkPlugins={[remarkGfm]} urlTransform={chatUrl} components={{ a: ({ href, children }) => <ChatLink href={href}>{children}</ChatLink> }}>
+        {wrapSpacedPaths(text)}
       </ReactMarkdown>
     </div>
   );
@@ -257,7 +271,22 @@ export function ModelPicker({ catalog, sel, onChange, providerLocked }: { catalo
   );
 }
 
-export function Composer({ running, disabled, onSend, onStop, picker, autoFocus }: { running: boolean; disabled?: boolean; onSend: (text: string) => void; onStop: () => void; picker: ReactNode; autoFocus?: boolean }) {
+interface ComposerProps {
+  running: boolean;
+  disabled?: boolean;
+  onSend: (text: string) => void;
+  onStop: () => void;
+  picker: ReactNode;
+  autoFocus?: boolean;
+  /** Tree paths of uploaded files that go with the next message. */
+  files: string[];
+  uploading: boolean;
+  onFiles: (files: File[]) => void;
+  onRemoveFile: (path: string) => void;
+}
+
+export function Composer({ running, disabled, onSend, onStop, picker, autoFocus, files, uploading, onFiles, onRemoveFile }: ComposerProps) {
+  const fileInput = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -268,12 +297,32 @@ export function Composer({ running, disabled, onSend, onStop, picker, autoFocus 
   }, [text]);
   const send = () => {
     const t = text.trim();
-    if (!t || running || disabled) return;
+    if ((!t && !files.length) || running || disabled || uploading) return;
     onSend(t);
     setText("");
   };
   return (
     <div className="rounded-2xl border border-stone-200 bg-white shadow-sm transition-shadow focus-within:border-stone-300 focus-within:shadow-md">
+      {(files.length > 0 || uploading) && (
+        <div className="flex flex-wrap items-center gap-1.5 px-3 pt-3">
+          {files.map((path) => {
+            const name = path.split("/").pop();
+            return (
+              <span key={path} className="inline-flex max-w-full items-center gap-1 rounded-md bg-stone-100 py-1 pr-1 pl-2 text-xs text-stone-700" title={path}>
+                <span className="truncate">{name}</span>
+                <button type="button" className="shrink-0 rounded p-0.5 text-stone-400 hover:text-stone-900" onClick={() => onRemoveFile(path)} aria-label={`Do not attach ${name}`} title="Do not attach (the file stays in your uploads folder)">
+                  <CloseIcon className="h-3 w-3" />
+                </button>
+              </span>
+            );
+          })}
+          {uploading && (
+            <span className="inline-flex items-center gap-1.5 text-xs text-stone-500">
+              <Spinner className="h-3 w-3" /> Uploading…
+            </span>
+          )}
+        </div>
+      )}
       <textarea
         ref={ref}
         className="block max-h-60 w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-[15px] leading-6 outline-none placeholder:text-stone-400"
@@ -287,10 +336,31 @@ export function Composer({ running, disabled, onSend, onStop, picker, autoFocus 
             send();
           }
         }}
+        onPaste={(e) => {
+          const { files: pasted, types } = e.clipboardData;
+          // Office programs put a picture of copied text beside the text: then the text is what was meant.
+          if (!pasted.length || (types.includes("text/plain") && types.includes("text/html"))) return;
+          e.preventDefault();
+          onFiles(Array.from(pasted));
+        }}
         autoFocus={autoFocus}
         aria-label="Message"
       />
       <div className="flex items-center gap-2 px-2 pb-2">
+        <button type="button" className="btn-icon shrink-0" onClick={() => fileInput.current?.click()} aria-label="Attach files" title="Attach PDFs, images or text files (or drop or paste them)">
+          <UploadIcon />
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          multiple
+          hidden
+          accept={UPLOAD_ACCEPT}
+          onChange={(e) => {
+            onFiles(Array.from(e.target.files ?? []));
+            e.target.value = ""; // so that the same file can be picked again
+          }}
+        />
         <div className="min-w-0 flex-1">{picker}</div>
         {running ? (
           <button className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-stone-900 text-white hover:bg-stone-700" onClick={onStop} aria-label="Stop" title="Stop">
@@ -300,7 +370,7 @@ export function Composer({ running, disabled, onSend, onStop, picker, autoFocus 
           <button
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-stone-900 text-white hover:bg-stone-700 disabled:bg-stone-200 disabled:text-stone-400"
             onClick={send}
-            disabled={!text.trim() || disabled}
+            disabled={(!text.trim() && !files.length) || disabled || uploading}
             aria-label="Send"
             title="Send (Enter)"
           >

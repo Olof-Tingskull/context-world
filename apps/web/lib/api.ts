@@ -40,6 +40,9 @@ export const api = {
   upload: <T>(path: string, form: FormData) => fetch(`/api${path}`, { method: "POST", credentials: "same-origin", body: form }).then((r) => handle<T>(r)),
 };
 
+/** What the file picker offers; the server decides what it accepts. */
+export const UPLOAD_ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.gif,.md,.txt,.csv,.json,.html,.css,.js,.ts";
+
 export function rawUrl(path: string, version?: number, download = false): string {
   return `/api/fs/raw${qs({ path, version, download: download ? 1 : undefined })}`;
 }

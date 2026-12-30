@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { api, formatBytes, type Info, type ListEntry, rawUrl, type ReadResult } from "@/lib/api";
+import { api, formatBytes, type Info, type ListEntry, rawUrl, type ReadResult, UPLOAD_ACCEPT } from "@/lib/api";
 import { AppKeysDialog } from "./AppKeys";
 import { errorText, Modal, PromptDialog, ShareDialog } from "./Dialogs";
 import {
@@ -153,7 +153,7 @@ export function FolderView({ path, info, entries, loadError, onChanged }: { path
               <button className="btn" onClick={() => setDialog("file")} title="New file">
                 <FilePlusIcon /> <L>New file</L>
               </button>
-              <input ref={fileInput} type="file" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.md,.txt,.csv,.json,.html,.css,.js,.ts" onChange={(e) => e.target.files && upload(e.target.files)} />
+              <input ref={fileInput} type="file" multiple hidden accept={UPLOAD_ACCEPT} onChange={(e) => e.target.files && upload(e.target.files)} />
             </>
           )}
           <div className="ml-auto flex items-center gap-2">

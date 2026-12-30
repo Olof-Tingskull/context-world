@@ -30,6 +30,14 @@ function defaultSelection(catalog: ProviderInfo[] | null): Selection | null {
 
 const errorText = (e: unknown) => (e instanceof ApiError ? e.message : String(e));
 
+/** Uploads for the chat get a time in their name: phones and pasted images reuse names, and an upload to an existing path replaces it. */
+function stampedName(name: string, i: number): string {
+  const dot = name.lastIndexOf(".");
+  const stem = (dot > 0 ? name.slice(0, dot) : name).trim().slice(0, 150);
+  const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 17);
+  return `${stem}-${stamp}${i ? `-${i}` : ""}${dot > 0 ? name.slice(dot) : ""}`;
+}
+
 export interface ConversationProps {
   me: Me;
   catalog: ProviderInfo[] | null;
@@ -51,6 +59,9 @@ export function Conversation({ me, catalog, reloadChats, chatId, onChatId, compa
   const [sel, setSel] = useState<Selection | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [files, setFiles] = useState<string[]>([]);
+  const [uploads, setUploads] = useState(0);
+  const [drag, setDrag] = useState(false);
   const es = useRef<EventSource | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -146,8 +157,33 @@ export function Conversation({ me, catalog, reloadChats, chatId, onChatId, compa
     if (el && stick.current && messages?.length) el.scrollTop = el.scrollHeight;
   }, [messages]);
 
-  async function send(text: string) {
+  /** Stores files in the user's uploads folder at once; the next message carries their paths, which the model reads with its tools. */
+  async function attach(list: File[]) {
+    if (!list.length) return;
+    setError(null);
+    setUploads((n) => n + 1);
+    try {
+      const folder = `/${me.user!.handle}/uploads`;
+      await api.send("POST", "/fs/mkdir", { path: folder, purpose: "Files uploaded in the chat." });
+      const form = new FormData();
+      form.set("folder", folder);
+      list.forEach((f, i) => form.append("files", f, stampedName(f.name, i)));
+      const { results } = await api.upload<{ results: { path?: string; error?: string }[] }>("/fs/upload", form);
+      setFiles((fs) => [...fs, ...results.flatMap((r) => r.path ?? [])]);
+      const failed = results.flatMap((r) => r.error ?? []);
+      if (failed.length) setError(failed.join(" "));
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setUploads((n) => n - 1);
+    }
+  }
+
+  async function send(typed: string) {
     if (!sel?.model) return;
+    const attached = files;
+    const text = [typed, attached.length ? `Attached files:\n${attached.map((p) => `- ${p}`).join("\n")}` : ""].filter(Boolean).join("\n\n");
+    setFiles([]);
     setError(null);
     setSending(true);
     stick.current = true;
@@ -177,6 +213,7 @@ export function Conversation({ me, catalog, reloadChats, chatId, onChatId, compa
       follow(id);
     } catch (e) {
       setError(errorText(e));
+      setFiles((fs) => [...attached, ...fs]);
       setMessages((ms) => (ms ?? []).filter((m) => !optimistic.includes(m)));
     } finally {
       setSending(false);
@@ -205,7 +242,26 @@ export function Conversation({ me, catalog, reloadChats, chatId, onChatId, compa
   const canSend = !!sel?.model && (unavailable ? unavailable.available : true);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div
+      className="relative flex min-h-0 flex-1 flex-col"
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setDrag(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrag(false);
+      }}
+      onDrop={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setDrag(false);
+        void attach(Array.from(e.dataTransfer.files));
+      }}
+    >
+      {drag && (
+        <div className="pointer-events-none absolute inset-2 z-10 flex items-center justify-center rounded-xl border-2 border-dashed border-indigo-400 bg-indigo-50/80 text-sm font-medium text-indigo-700">Drop to attach</div>
+      )}
       {chat && !compact && (
         <div className="flex h-11 shrink-0 items-center border-b border-stone-100 px-4 sm:px-6">
           <h1 className="truncate text-sm font-medium text-stone-700">{chat.title}</h1>
@@ -230,7 +286,7 @@ export function Conversation({ me, catalog, reloadChats, chatId, onChatId, compa
               </div>
             </div>
           ) : empty ? (
-            <ChatStarters handle={me.user!.handle!} name={me.user!.name} onPick={send} disabled={!canSend} />
+            <ChatStarters handle={me.user!.handle!} name={me.user!.name} onPick={send} disabled={!canSend || uploads > 0} />
           ) : (
             <MessageList messages={messages} modelName={modelName} />
           )}
@@ -244,7 +300,7 @@ export function Conversation({ me, catalog, reloadChats, chatId, onChatId, compa
               {unavailable.error}
             </Alert>
           )}
-          <Composer running={running} disabled={!canSend} onSend={send} onStop={stop} picker={picker} autoFocus={!compact} />
+          <Composer running={running} disabled={!canSend} onSend={send} onStop={stop} picker={picker} autoFocus={!compact} files={files} uploading={uploads > 0} onFiles={attach} onRemoveFile={(p) => setFiles((fs) => fs.filter((f) => f !== p))} />
           {!compact && <p className="mt-1.5 text-center text-[11px] text-stone-400">Runs through the Claude Code and Antigravity CLIs on the server, signed in with your own accounts.</p>}
         </div>
       </div>

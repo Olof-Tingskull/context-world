@@ -45,7 +45,9 @@ function chatSystemPrompt(handle: string, provider: Provider, instructions: stri
 
 Your only tools are context-world's own (list, read, search, grep, write, edit, mkdir, move, remove, info, history, share, query, execute, notify, reminders, cancel_reminder, from the "cw" MCP server). They work on the shared file tree as @${handle}. Use them whenever the request involves the user's files, pages or apps; otherwise just answer. Do not try to use a shell, a local file system, a browser or any other tool: they are not available here.
 
-Answer in the user's language, in Markdown. Keep answers focused. When you change files, say briefly what you changed and give the paths.${provider === "gemini" ? `\n\n${instructions}` : ""}`;
+Answer in the user's language, in Markdown. Keep answers focused. When you change files, say briefly what you changed and give the paths. Link to files and folders with their absolute tree path, in angle brackets: [notes](</${handle}/my notes.md>).
+
+Files the user attaches are listed by path at the end of the message; read them with read. The text of a PDF or image is extracted in the background right after the upload: if it is not ready, call read again a few times before giving up.${provider === "gemini" ? `\n\n${instructions}` : ""}`;
 }
 
 export interface StartInput {
