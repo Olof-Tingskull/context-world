@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Runs on the home lab, in its git checkout: fetches main from GitHub, rebuilds and restarts.
+# Runs on the home lab, in the checkout kept for production, ~/deploy/context-world: fetches main from GitHub, rebuilds and restarts.
 # What runs is always a commit on GitHub. The database, files and .env are left alone.
 #   ./deploy.sh                  deploy
 #   ./deploy.sh set NAME...      ask for settings (typing is hidden), save them in .env and restart
-# From another computer: ssh -t home-lab projects/context-world/deploy.sh
+# From another computer: ssh -t home-lab deploy/context-world/deploy.sh
 set -euo pipefail
 cd "$(dirname "$0")"
 umask 022
@@ -13,7 +13,11 @@ fail() { echo "$*" >&2; exit 1; }
 # Anywhere else this would create production secrets in a development .env and start a second copy.
 SERVER="${DEPLOY_HOST:-home-lab}"
 [[ "$(hostname)" == "$SERVER" ]] ||
-  fail "This is not $SERVER. Run: ssh -t $SERVER projects/context-world/deploy.sh (on a new server, set DEPLOY_HOST to its hostname)."
+  fail "This is not $SERVER. Run: ssh -t $SERVER deploy/context-world/deploy.sh (on a new server, set DEPLOY_HOST to its hostname)."
+# The home lab also has a clone to develop in. Run from there this would create new secrets and take the site down.
+PRODUCTION="$HOME/deploy/context-world"
+[[ "$(pwd -P)" == "$(cd "$PRODUCTION" 2>/dev/null && pwd -P)" ]] ||
+  fail "$(pwd -P) is not the production checkout. Push to main, then run: $PRODUCTION/deploy.sh"
 
 compose() { docker compose -f compose.prod.yaml "$@"; }
 has() { grep -qs "^$1=." .env; }

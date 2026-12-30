@@ -33,10 +33,10 @@ Open `/<your-handle>/apps/ekonomi` in the web UI. Drop CSV exports from the bank
 
 ## Production (home lab)
 
-The server has a git checkout in `~/projects/context-world`. `deploy.sh` runs there: it fetches `main` from GitHub, builds it and restarts it with `compose.prod.yaml`. Push first, then deploy from any computer:
+The server has a git checkout for production in `~/deploy/context-world`, where `deploy.sh` runs, and a separate clone to develop in, `~/projects/context-world`. `deploy.sh` fetches `main` from GitHub, builds it and restarts it with `compose.prod.yaml`. Push first, then deploy from any computer:
 
 ```bash
-ssh -t home-lab projects/context-world/deploy.sh
+ssh -t home-lab deploy/context-world/deploy.sh
 ```
 
 It stops if the checkout has uncommitted changes or commits that are not on GitHub, so what runs is always a commit there. To go back, `git revert` the commit, push and deploy again.
@@ -49,7 +49,7 @@ The site is reached only through the Cloudflare tunnel, at https://context-world
 - The AI chat runs Claude Code inside the server container, on your own Claude subscription. Sign it in once (open the link it prints, then paste the code back):
 
   ```bash
-  ssh -t home-lab "cd projects/context-world && docker compose -f compose.prod.yaml exec server claude auth login"
+  ssh -t home-lab "cd deploy/context-world && docker compose -f compose.prod.yaml exec server claude auth login"
   ```
 - The GitHub OAuth app's callback URL is `https://context-world.oloftingskull.com/auth/callback/github`.
 - Registration is closed. Give an existing user a GitHub login on the server:
