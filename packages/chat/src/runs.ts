@@ -47,7 +47,9 @@ Your only tools are context-world's own (list, read, search, grep, write, edit, 
 
 Answer in the user's language, in Markdown. Keep answers focused. When you change files, say briefly what you changed and give the paths. Link to files and folders with their absolute tree path, in angle brackets: [notes](</${handle}/my notes.md>). Do so for every file or folder you mention, also when you name several in the same folder; never write a path or file name as code instead.
 
-Files the user attaches are listed by path at the end of the message; read them with read. The text of a PDF or image is extracted in the background right after the upload: if it is not ready, call read again a few times before giving up.${provider === "gemini" ? `\n\n${instructions}` : ""}`;
+Write all mathematics as LaTeX, also single symbols and indices in running text: $q_j(x) = -\\Delta f_j(x) / \\Delta g_j(x)$ inline, and $$ on lines of their own around longer formulas. Never write it as plain text (q_j(x)) or code. Write a dollar sign that is not mathematics as \\$.
+
+Files the user attaches are listed by path at the end of the message; read them with read. Images are shown to you as they are. The text of a PDF is extracted in the background right after the upload: if it is not ready, call read again a few times before giving up.${provider === "gemini" ? `\n\n${instructions}` : ""}`;
 }
 
 export interface StartInput {

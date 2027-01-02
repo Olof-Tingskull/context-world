@@ -17,11 +17,12 @@ export function internalHref(href: string): string | null {
   return ROUTES.has(first) ? path : `/f${path}`;
 }
 
-/** Markdown ends a link target at the first space, so paths with spaces are put in <>. Code is left alone. */
+/** Markdown ends a link target at the first space, so paths with spaces are put in <>, and a path alone in <> becomes a link. Code is left alone. */
 export function wrapSpacedPaths(text: string): string {
   return text
     .split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/)
-    .map((s, i) => (i % 2 ? s : s.replace(/\]\(((?:fs:)?\/(?:[^()<>"\n]|\([^()<>"\n]*\))*)\)/g, (m, p: string) => (/\s/.test(p.trim()) ? `](<${p.trim()}>)` : m))))
+    .map((s, i) => (i % 2 ? s : s.replace(/\]\(((?:fs:)?\/(?:[^()<>"\n]|\([^()<>"\n]*\))*)\)/g, (m, p: string) => (/\s/.test(p.trim()) ? `](<${p.trim()}>)` : m))
+        .replace(/(?<!\]\()<(\/[^\s/<>]+\/[^<>\n]+)>/g, (_, p: string) => `[${p.replace(/\/$/, "").split("/").pop()}](<${p}>)`)))
     .join("");
 }
 
@@ -45,7 +46,9 @@ export function codePath(code: string, handle: string): string | null {
 export function linkCodePaths({ handle }: { handle: string }) {
   const walk = (node: MdNode) => {
     if (node.type === "link" || node.type === "linkReference") return;
-    node.children = node.children?.map((c) => {
+    // A node without children must stay without: the field alone makes it another kind of node to those who draw it.
+    if (!node.children) return;
+    node.children = node.children.map((c) => {
       const path = c.type === "inlineCode" ? codePath(c.value ?? "", handle) : null;
       if (path) return { type: "link", url: `/f${path.split("/").map(encodeURIComponent).join("/")}`, children: [c] };
       walk(c);

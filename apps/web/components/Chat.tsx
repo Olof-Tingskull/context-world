@@ -1,10 +1,10 @@
 "use client";
 // Presentational pieces of the chat: messages, thinking, tool cards, the composer and the model picker.
 import Link from "next/link";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { memo, type ReactNode, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import type { Message, Part, Provider, ProviderInfo } from "@/lib/chat";
+import { mathText, REHYPE, REMARK } from "@/lib/markdown";
 import { chatUrl, internalHref, linkCodePaths, wrapSpacedPaths } from "@/lib/chat-links";
 import { BrainIcon, CheckIcon, ChevronIcon, CloseIcon, SendIcon, SparkIcon, StopIcon, UploadIcon, WrenchIcon } from "./Icons";
 import { UPLOAD_ACCEPT } from "@/lib/api";
@@ -37,15 +37,16 @@ function ChatLink({ href = "", children }: { href?: string; children?: ReactNode
   );
 }
 
-function Markdown({ text, handle }: { text: string; handle: string }) {
+/** Drawn again only when its text changes: while an answer comes in, the rest of a long chat stays as it is. */
+const Markdown = memo(function Markdown({ text, handle }: { text: string; handle: string }) {
   return (
     <div className="prose-cw chat-md min-w-0 break-words">
-      <ReactMarkdown remarkPlugins={[remarkGfm, [linkCodePaths, { handle }]]} urlTransform={chatUrl} components={{ a: ({ href, children }) => <ChatLink href={href}>{children}</ChatLink> }}>
-        {wrapSpacedPaths(text)}
+      <ReactMarkdown remarkPlugins={[...REMARK, [linkCodePaths, { handle }]]} rehypePlugins={REHYPE} urlTransform={chatUrl} components={{ a: ({ href, children }) => <ChatLink href={href}>{children}</ChatLink> }}>
+        {mathText(wrapSpacedPaths(text))}
       </ReactMarkdown>
     </div>
   );
-}
+});
 
 function Thinking({ text, live }: { text: string; live: boolean }) {
   const [open, setOpen] = useState<boolean | null>(null);

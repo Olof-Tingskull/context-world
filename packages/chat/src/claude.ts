@@ -44,7 +44,7 @@ export const toolName = (name: string) => (name.startsWith(TOOL_PREFIX) ? name.s
 
 function toolResultText(content: unknown): string {
   if (typeof content === "string") return content;
-  if (Array.isArray(content)) return content.map((c) => (c && typeof c === "object" && "text" in c ? String((c as { text: unknown }).text) : "")).join("\n");
+  if (Array.isArray(content)) return content.map((c) => (c && typeof c === "object" && "text" in c ? String((c as { text: unknown }).text) : (c as { type?: unknown } | null)?.type === "image" ? "(the image)" : "")).join("\n");
   return content === undefined ? "" : JSON.stringify(content);
 }
 

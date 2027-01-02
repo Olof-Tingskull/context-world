@@ -14,6 +14,7 @@ export const cwJs = (): string => `// context-world client for dashboard.html
     if (e.source !== parent || e.origin !== HOST || !e.data) return;
     // The chat beside the page changed something: the same signal as coming back to the page, which it already handles.
     if (e.data.cw === "changed") return void document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+    if (e.data.cw === "where") return tellWhere();
     if (e.data.cw !== "result") return;
     const w = waiting.get(e.data.id);
     if (!w) return;
@@ -30,7 +31,8 @@ export const cwJs = (): string => `// context-world client for dashboard.html
     parent.postMessage({ cw: "call", id, op, args }, HOST);
   });
   const at = decodeURIComponent(location.pathname).match(/^\\/__u\\/[^/]+(\\/.+)$/);
-  if (at && parent !== window) parent.postMessage({ cw: "page", path: at[1] }, HOST);
+  const tellWhere = () => { if (at && parent !== window) parent.postMessage({ cw: "page", path: at[1] }, HOST); };
+  tellWhere();
   window.cw = {
     query: (path, sql, params) => call("query", { path, sql, params }),
     execute: (path, sql, params) => call("execute", { path, sql, params }),

@@ -1,5 +1,7 @@
 import { getUserById } from "@cw/auth";
+import { putFile, userActor } from "@cw/fs";
 import { flushSnapshots } from "@cw/sqlite";
+import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createUser, resetWorld, type TestUser } from "../../../test/helpers";
 import { handleMcpRequest } from "./server";
@@ -54,6 +56,18 @@ describe("MCP server", () => {
     expect(e.text).toContain("version 2");
     const g = await call(anna, "grep", { pattern: "Fry in oil" });
     expect(g.text).toContain("/anna/recipes/pancakes.md:3: Flour, eggs, milk. Fry in oil.");
+  });
+
+  it("shows images themselves, no larger than useful, and only to those who may read them", async () => {
+    const path = "/anna/recipes/photo.png";
+    await putFile(userActor(anna.id), { path, bytes: createCanvas(3200, 1600).toBuffer("image/png"), expectedVersion: "new", via: "web", fileKind: "image", mimeType: "image/png", purpose: "" });
+    const r = await rpc(anna, "tools/call", { name: "read", arguments: { path } });
+    expect(r.result.content.map((c: { type: string }) => c.type)).toEqual(["text", "image"]);
+    const shown = await loadImage(Buffer.from(r.result.content[1].data, "base64"));
+    expect([shown.width, shown.height]).toEqual([1568, 784]);
+    const other = await rpc(bob, "tools/call", { name: "read", arguments: { path } });
+    expect(other.result.isError).toBe(true);
+    expect(other.result.content).toHaveLength(1);
   });
 
   it("returns agent-readable errors", async () => {

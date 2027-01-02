@@ -11,12 +11,15 @@
   "dependencies": {
     "@better-auth/oauth-provider": "1.7.30",
     "better-auth": "1.7.30",
+    "katex": "0.16.47",
     "next": "^16.5.1",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1"
+    "rehype-katex": "^7.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",

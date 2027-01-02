@@ -7,13 +7,15 @@ import { formatError, formatList, numberLines } from "./format";
 import * as ops from "./ops";
 import * as S from "./schemas";
 
-type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
+type Content = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
+type ToolResult = { content: Content[]; isError?: boolean };
 
 const text = (t: string): ToolResult => ({ content: [{ type: "text", text: t }] });
 
-async function run(fn: () => Promise<string>): Promise<ToolResult> {
+async function run(fn: () => Promise<string | Content[]>): Promise<ToolResult> {
   try {
-    return text(await fn());
+    const r = await fn();
+    return typeof r === "string" ? text(r) : { content: r };
   } catch (err) {
     return { content: [{ type: "text", text: formatError(err) }], isError: true };
   }
@@ -52,7 +54,7 @@ Conventions:
 - Every folder has a one-line purpose (mkdir requires it). Every file version has a purpose (write requires it for new files). Write good purposes: they are how others find things.
 - Writes need expectedVersion: "new" for a new file, else the current version. On CONFLICT you get the current content: merge your change into it and retry. Identical content creates no new version.
 - Use edit for small changes, write for new files or full rewrites. Paths are absolute; names are case-insensitive unique per folder.
-- File kinds: text (md, code, html, json, csv: write/edit), pdf and image (uploaded in the web UI; read returns extracted text or an image description), sqlite (read with query, create and change with execute; databases of apps are changed only by the app).
+- File kinds: text (md, code, html, json, csv: write/edit), pdf and image (uploaded in the web UI; read returns the text of a PDF, and an image as it is), sqlite (read with query, create and change with execute; databases of apps are changed only by the app).
 - Find things with search (ranked full text) and grep (exact lines). list shows purposes; folders you cannot read but that contain shared items appear with only those items.
 - Access: read, write (implies read), use (apps only). Owners can share with a handle, "everyone" (all logged-in users) or a public "link".
 - Any .html file is a web page on its own origin. write and info return a pageUrl to give the user. In pages, fs:/abs/path or fs:relative/path in src/href attributes and import maps points to other files; <script type="application/json" src="fs:data.json"></script> inlines a file as data. Scripts may load from cdn.jsdelivr.net, unpkg.com, cdnjs.cloudflare.com and esm.sh. A folder with app.json ("$schema": "sys:app@1") is an app with optional server code. Read /system/docs/building-apps.md before building pages or apps.
@@ -81,13 +83,15 @@ export function registerTools(server: McpServer, ctx: ops.OpsContext): void {
     }),
   );
 
-  server.registerTool("read", { title: "Read file", description: "Read the text of a file with line numbers. For PDFs this is the extracted text, for images a description, for .sqlite a schema summary (use query for data).", inputSchema: S.readInput, annotations: ro }, (args) =>
+  server.registerTool("read", { title: "Read file", description: "Read the text of a file with line numbers. For PDFs this is the extracted text, for images the image itself (and a description, if there is one), for .sqlite a schema summary (use query for data).", inputSchema: S.readInput, annotations: ro }, (args) =>
     run(async () => {
       const r = await ops.read(ctx, args);
       const header = `${r.node.path} — ${r.node.fileKind}, version ${r.version}${r.version !== r.node.version ? ` (current is ${r.node.version})` : ""}${r.purpose ? `, purpose: ${r.purpose}` : ""}`;
+      const image = r.node.fileKind === "image" ? await ops.readImage(ctx, args) : null;
+      if (image) return [{ type: "text", text: r.text ? `${header}\nDescription: ${r.text}` : header }, { type: "image", ...image }];
       if (r.text === null) {
-        const pending = r.node.fileKind === "pdf" || r.node.fileKind === "image";
-        return `${header}\n(${pending ? "Text not extracted yet: extraction runs in the background, try again shortly." : "No text representation."})`;
+        const why = r.node.fileKind === "pdf" ? "Text not extracted yet: extraction runs in the background, try again shortly." : r.node.fileKind === "image" ? "This image could not be opened." : "No text representation.";
+        return `${header}\n(${why})`;
       }
       const { body, total, shown } = numberLines(r.text, r.offset, r.limit);
       const more = shown[1] < total ? `\n(lines ${shown[0]}-${shown[1]} of ${total}; pass offset ${shown[1] + 1} to continue)` : "";

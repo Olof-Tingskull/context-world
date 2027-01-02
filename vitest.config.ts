@@ -4,7 +4,7 @@ const TEST_DB = "postgres://cw:cw@127.0.0.1:5442/cw_test";
 
 export default defineConfig({
   test: {
-    include: ["packages/*/src/**/*.test.ts", "apps/*/src/**/*.test.ts", "templates/*/test/**/*.test.ts"],
+    include: ["packages/*/src/**/*.test.ts", "apps/*/src/**/*.test.ts", "apps/web/lib/**/*.test.ts", "templates/*/test/**/*.test.ts"],
     globalSetup: ["./test/global-setup.ts"],
     fileParallelism: false,
     testTimeout: 30_000,

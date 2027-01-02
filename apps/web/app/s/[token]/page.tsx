@@ -4,7 +4,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { mathText, REHYPE, REMARK } from "@/lib/markdown";
 import { api, ApiError, formatBytes, type ListEntry, type NodeInfo, type ReadResult } from "@/lib/api";
 import { ArrowLeftIcon, EntryIcon, ExternalIcon } from "@/components/Icons";
 import { Alert, EmptyState, Loading, Logo } from "@/components/ui";
@@ -127,7 +127,9 @@ function Viewer() {
           ) : node.mimeType === "text/markdown" ? (
             <article className="card px-5 py-6 sm:px-10 sm:py-8">
               <div className="prose-cw max-w-3xl">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>{data.file?.text ?? ""}</ReactMarkdown>
+                <ReactMarkdown remarkPlugins={REMARK} rehypePlugins={REHYPE}>
+                  {mathText(data.file?.text ?? "")}
+                </ReactMarkdown>
               </div>
             </article>
           ) : (

@@ -1,4 +1,5 @@
 // Operations shared by the MCP tools and the REST API. They return plain data; adapters format it.
+import { imageForModel } from "./image";
 import { getUserByHandle, getUsersByIds } from "@cw/auth";
 import { pageSessionUrl } from "@cw/pages";
 import { appsOrigin, env, pagesOrigin } from "@cw/config";
@@ -36,6 +37,13 @@ export async function read(ctx: OpsContext, input: unknown) {
   const i = parse(S.readInput, input);
   const res = await fs.readFile(ctx.actor, i.path, { version: i.version, full: true });
   return { ...res, offset: i.offset, limit: i.limit };
+}
+
+/** An image for an agent to look at, or null when the file is something else or cannot be opened. */
+export async function readImage(ctx: OpsContext, input: unknown) {
+  const i = parse(S.readInput, input);
+  const { read: res, data } = await fs.readOriginal(ctx.actor, i.path, { version: i.version });
+  return res.node.fileKind === "image" ? imageForModel(data, res.node.mimeType ?? "image/png") : null;
 }
 
 export async function search(ctx: OpsContext, input: unknown) {

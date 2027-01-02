@@ -3,9 +3,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import { api, formatBytes, type Info, type ListEntry, rawUrl, type ReadResult, UPLOAD_ACCEPT } from "@/lib/api";
 import { useFiles } from "@/lib/files";
+import { mathText, REHYPE, REMARK } from "@/lib/markdown";
 import { canChange, canMove, fileHref, joinTo, nameOf, parentOf, same } from "@/lib/paths";
 import { fromInput } from "@/lib/upload";
 import { AppKeysDialog } from "./AppKeys";
@@ -833,7 +833,9 @@ export function FileView({ path, info, mode, current, pageUrl, parts, loadError,
         ) : isMd && !source ? (
           <article className="mx-auto w-full max-w-3xl py-4 sm:py-6">
             <div className="prose-cw">
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>{data.text ?? ""}</ReactMarkdown>
+              <ReactMarkdown remarkPlugins={REMARK} rehypePlugins={REHYPE}>
+                {mathText(data.text ?? "")}
+              </ReactMarkdown>
             </div>
           </article>
         ) : (

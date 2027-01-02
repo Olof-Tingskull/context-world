@@ -22,6 +22,8 @@ interface Call {
 
 /** Tells the page in the frame that files have changed (packages/pages/src/cwjs.ts). */
 const tellChanged = (frame: HTMLIFrameElement) => frame.contentWindow?.postMessage({ cw: "changed" }, new URL(frame.src).origin);
+/** Asks the page in the frame which file it is; it answers as it does when it starts. */
+const askWhere = (frame: HTMLIFrameElement) => frame.contentWindow?.postMessage({ cw: "where" }, new URL(frame.src).origin);
 
 const failure = (code: string, message: string) => Object.assign(new Error(message), { code });
 
@@ -40,27 +42,31 @@ export function Dashboard({ active }: { active: boolean }) {
   const router = useRouter();
   const { handle, onDashboard } = useShell();
   const home = dashboardOf(handle);
-  // `load` counts the loads, so that loading the same address again makes a new frame.
-  const [page, setPage] = useState<{ url: string; load: number } | null>(null);
+  /** Where the frame starts. After that it is led on in place: a new frame would leave steps in the history that go nowhere. */
+  const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** The path of `shown`, for the bar. */
   const [at, setAt] = useState(home);
   const frame = useRef<HTMLIFrameElement>(null);
   /** The file in the frame: links lead away from dashboard.html. Null when the page there has not said which it is. */
   const shown = useRef<{ path: string; version: number | null } | null>(null);
-  /** Whether `shown` is about the document now loading: we put it there, or it has introduced itself. */
+  /** Whether the document now loading is one we put there, so that `shown` is about it. */
   const known = useRef(false);
 
   const versionOf = async (path: string) => (await api.get<{ node: { version: number } }>("/fs/info", { path })).node.version;
 
-  const show = useCallback(async (path: string) => {
+  /** Shows a page. With `step`, Back leads to the one shown before; without, it takes its place (the same page, loaded again). */
+  const show = useCallback(async (path: string, step = false) => {
     try {
       const version = await versionOf(path);
       const { url } = await api.get<{ url: string }>("/page-url", { path });
       shown.current = { path, version };
       known.current = true;
       setAt(path);
-      setPage((p) => ({ url, load: (p?.load ?? 0) + 1 }));
+      const framed = frame.current?.contentWindow;
+      if (!framed) setUrl(url);
+      else if (step) framed.location.href = url;
+      else framed.location.replace(url);
       setError(null);
     } catch (err) {
       if (!shown.current) setError((err as Error).message);
@@ -105,7 +111,6 @@ export function Dashboard({ active }: { active: boolean }) {
   );
   usePageBeside(useMemo(() => (active ? { key: "dashboard", path: () => shown.current?.path ?? null, onTurnEnd } : null), [active, onTurnEnd]));
 
-  const url = page?.url ?? null;
   useEffect(() => {
     if (!url) return;
     const origin = new URL(url).origin;
@@ -126,7 +131,6 @@ export function Dashboard({ active }: { active: boolean }) {
       if (!source || e.source !== source || e.origin !== origin) return;
       const hello = e.data as { cw?: string; path?: unknown } | null;
       if (hello?.cw === "page" && typeof hello.path === "string" && hello.path.toLowerCase().startsWith(`/${handle}/`)) {
-        known.current = true;
         setAt(hello.path);
         if (shown.current?.path !== hello.path) shown.current = { path: hello.path, version: null };
         return;
@@ -142,20 +146,21 @@ export function Dashboard({ active }: { active: boolean }) {
     return () => window.removeEventListener("message", onMessage);
   }, [url, handle, router]);
 
-  onDashboard.current = () => shown.current?.path !== home && void show(home);
+  onDashboard.current = () => shown.current?.path !== home && void show(home, true);
   return (
     <main className="flex h-full min-w-0 flex-col">
       <NodeBar path={at} mode="view" icon={same(at, home) && <DashboardIcon className="h-4 w-4 shrink-0 text-stone-500" />} title={same(at, home) ? "Dashboard" : undefined} chat />
       {error && <Alert className="m-4">{error}</Alert>}
-      {!page && !error && <Loading className="flex-1" />}
-      {page && (
+      {!url && !error && <Loading className="flex-1" />}
+      {url && (
         <iframe
-          key={page.load}
           ref={frame}
-          src={page.url}
-          onLoad={() => {
+          src={url}
+          onLoad={(e) => {
+            // A link in the page led somewhere. What the page said when it started may come before or after this, so it is asked again.
             if (!known.current) shown.current = null;
             known.current = false;
+            askWhere(e.currentTarget);
           }}
           title="Dashboard"
           className="min-h-0 w-full flex-1"
