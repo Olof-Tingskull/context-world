@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Message, Part, Provider, ProviderInfo } from "@/lib/chat";
-import { chatUrl, internalHref, wrapSpacedPaths } from "@/lib/chat-links";
+import { chatUrl, internalHref, linkCodePaths, wrapSpacedPaths } from "@/lib/chat-links";
 import { BrainIcon, CheckIcon, ChevronIcon, CloseIcon, SendIcon, SparkIcon, StopIcon, UploadIcon, WrenchIcon } from "./Icons";
 import { UPLOAD_ACCEPT } from "@/lib/api";
 import { Alert, CopyButton, Spinner } from "./ui";
@@ -37,10 +37,10 @@ function ChatLink({ href = "", children }: { href?: string; children?: ReactNode
   );
 }
 
-function Markdown({ text }: { text: string }) {
+function Markdown({ text, handle }: { text: string; handle: string }) {
   return (
     <div className="prose-cw chat-md min-w-0 break-words">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} urlTransform={chatUrl} components={{ a: ({ href, children }) => <ChatLink href={href}>{children}</ChatLink> }}>
+      <ReactMarkdown remarkPlugins={[remarkGfm, [linkCodePaths, { handle }]]} urlTransform={chatUrl} components={{ a: ({ href, children }) => <ChatLink href={href}>{children}</ChatLink> }}>
         {wrapSpacedPaths(text)}
       </ReactMarkdown>
     </div>
@@ -126,7 +126,7 @@ function UserMessage({ m }: { m: Message }) {
   );
 }
 
-function AssistantMessage({ m, modelName }: { m: Message; modelName: (provider: string | null, model: string | null) => string }) {
+function AssistantMessage({ m, handle, modelName }: { m: Message; handle: string; modelName: (provider: string | null, model: string | null) => string }) {
   const running = m.status === "running";
   const last = m.parts[m.parts.length - 1];
   const text = m.parts.filter((p) => p.type === "text").map((p) => (p as { text: string }).text).join("\n\n");
@@ -140,7 +140,7 @@ function AssistantMessage({ m, modelName }: { m: Message; modelName: (provider: 
         </div>
         {m.parts.map((p, i) =>
           p.type === "text" ? (
-            <Markdown key={i} text={p.text} />
+            <Markdown key={i} text={p.text} handle={handle} />
           ) : p.type === "thinking" ? (
             <Thinking key={i} text={p.text} live={running && i === m.parts.length - 1} />
           ) : (
@@ -169,10 +169,10 @@ function AssistantMessage({ m, modelName }: { m: Message; modelName: (provider: 
   );
 }
 
-export function MessageList({ messages, modelName }: { messages: Message[]; modelName: (provider: string | null, model: string | null) => string }) {
+export function MessageList({ messages, handle, modelName }: { messages: Message[]; handle: string; modelName: (provider: string | null, model: string | null) => string }) {
   return (
     <div className="flex flex-col gap-6">
-      {messages.map((m) => (m.role === "user" ? <UserMessage key={m.id} m={m} /> : <AssistantMessage key={m.id} m={m} modelName={modelName} />))}
+      {messages.map((m) => (m.role === "user" ? <UserMessage key={m.id} m={m} /> : <AssistantMessage key={m.id} m={m} handle={handle} modelName={modelName} />))}
     </div>
   );
 }

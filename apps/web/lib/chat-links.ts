@@ -24,3 +24,33 @@ export function wrapSpacedPaths(text: string): string {
     .map((s, i) => (i % 2 ? s : s.replace(/\]\(((?:fs:)?\/(?:[^()<>"\n]|\([^()<>"\n]*\))*)\)/g, (m, p: string) => (/\s/.test(p.trim()) ? `](<${p.trim()}>)` : m))))
     .join("");
 }
+
+interface MdNode {
+  type: string;
+  value?: string;
+  url?: string;
+  children?: MdNode[];
+}
+
+/** The tree path that a piece of inline code is, or null. Only the user's own root and /system: `/etc/hosts` is not a file here. */
+export function codePath(code: string, handle: string): string | null {
+  const path = code.trim().replace(/\/+$/, "");
+  const first = path.split("/")[1]?.toLowerCase();
+  if (!path.startsWith("/") || (first !== handle.toLowerCase() && first !== "system")) return null;
+  // Patterns and placeholders (/olof/notes/*.md, /olof/<name>) name no single file.
+  return /[*<>{}\n]|\/\/|\.\.\./.test(path) ? null : path;
+}
+
+/** Remark plugin: models often write a path as code instead of linking it, so such code becomes a link, unless it is in one already. */
+export function linkCodePaths({ handle }: { handle: string }) {
+  const walk = (node: MdNode) => {
+    if (node.type === "link" || node.type === "linkReference") return;
+    node.children = node.children?.map((c) => {
+      const path = c.type === "inlineCode" ? codePath(c.value ?? "", handle) : null;
+      if (path) return { type: "link", url: `/f${path.split("/").map(encodeURIComponent).join("/")}`, children: [c] };
+      walk(c);
+      return c;
+    });
+  };
+  return walk;
+}

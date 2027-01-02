@@ -288,7 +288,7 @@ export function Conversation({ me, catalog, reloadChats, chatId, onChatId, compa
           ) : empty ? (
             <ChatStarters handle={me.user!.handle!} name={me.user!.name} onPick={send} disabled={!canSend || uploads > 0} />
           ) : (
-            <MessageList messages={messages} modelName={modelName} />
+            <MessageList messages={messages} handle={me.user!.handle!} modelName={modelName} />
           )}
         </div>
       </div>
