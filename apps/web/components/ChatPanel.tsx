@@ -1,10 +1,12 @@
 "use client";
-// The chat beside the dashboard: the same conversation as on the chat page, in a narrow panel (over the page on a phone).
+// The chat beside a page: the same conversation as on the chat page, in a narrow panel (over the page on a phone).
 // It stays mounted while closed, so a running answer and an unsent message are still there when it opens again.
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type Me } from "@/lib/api";
-import type { Chat, Part, ProviderInfo } from "@/lib/chat";
+import { useEffect, useRef } from "react";
+import type { Me } from "@/lib/api";
+import type { Part } from "@/lib/chat";
+import { changesIn, useChats } from "@/lib/chats";
+import { useFiles } from "@/lib/files";
 import { Conversation } from "./Conversation";
 import { ChatIcon, CloseIcon, EditIcon, ExternalIcon } from "./Icons";
 import { Menu } from "./ui";
@@ -12,8 +14,6 @@ import { Menu } from "./ui";
 interface Props {
   me: Me;
   open: boolean;
-  /** Seen just now: open, and the dashboard shown. */
-  active: boolean;
   onClose: () => void;
   chatId: string | null;
   onChatId: (id: string | null) => void;
@@ -21,24 +21,11 @@ interface Props {
   onTurnEnd: (parts: Part[]) => void;
 }
 
-export function ChatPanel({ me, open, active, onClose, chatId, onChatId, page, onTurnEnd }: Props) {
-  const [chats, setChats] = useState<Chat[]>([]);
-  const [catalog, setCatalog] = useState<ProviderInfo[] | null>(null);
+export function ChatPanel({ me, open, onClose, chatId, onChatId, page, onTurnEnd }: Props) {
+  const { chats: all, reloadChats, catalog } = useChats(true);
+  const chats = all ?? [];
+  const { refresh } = useFiles();
   const panel = useRef<HTMLElement>(null);
-
-  const reloadChats = useCallback(() => {
-    api
-      .get<{ chats: Chat[] }>("/chats")
-      .then((r) => setChats(r.chats))
-      .catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    api
-      .get<{ providers: ProviderInfo[] }>("/chat/catalog")
-      .then((r) => setCatalog(r.providers))
-      .catch(() => setCatalog([]));
-  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -68,7 +55,10 @@ export function ChatPanel({ me, open, active, onClose, chatId, onChatId, page, o
           <CloseIcon />
         </button>
       </div>
-      <Conversation compact active={active} me={me} catalog={catalog} reloadChats={reloadChats} chatId={chatId} onChatId={onChatId} page={page} onTurnEnd={onTurnEnd} />
+      <Conversation compact active={open} me={me} catalog={catalog} reloadChats={reloadChats} chatId={chatId} onChatId={onChatId} page={page} onTurnEnd={(parts) => {
+        if (changesIn(parts).length) refresh();
+        onTurnEnd(parts);
+      }} />
     </aside>
   );
 }

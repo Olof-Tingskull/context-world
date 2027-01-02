@@ -108,16 +108,18 @@ export function FilesProvider({ section, children }: { section: Section; childre
     setRevision((n) => n + 1);
   }, [load]);
 
-  // Agents change files too: look again when the files are shown again.
+  // Agents change files too: look again when the files or the app are shown again.
   const first = useRef(true);
   useEffect(() => {
     if (section !== "files") return;
     if (first.current) first.current = false;
     else refresh();
+  }, [section, refresh]);
+  useEffect(() => {
     const seen = () => document.visibilityState === "visible" && refresh();
     document.addEventListener("visibilitychange", seen);
     return () => document.removeEventListener("visibilitychange", seen);
-  }, [section, refresh]);
+  }, [refresh]);
 
   // Good news goes away by itself.
   useEffect(() => {
@@ -161,7 +163,7 @@ export function FilesProvider({ section, children }: { section: Section; childre
       const at = "/" + window.location.pathname.split("/").slice(2).map(decodeURIComponent).join("/");
       if (window.location.pathname.startsWith("/f/") && isUnder(at, from)) {
         moved.current = { from, to };
-        router.replace(fileHref(renamed(at, from, to)));
+        router.replace(fileHref(renamed(at, from, to)) + window.location.search);
       }
       refresh();
       setNotice({

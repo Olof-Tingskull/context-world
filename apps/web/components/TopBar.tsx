@@ -6,19 +6,17 @@ import { NotificationPrompt } from "./Notifications";
 import { Avatar, Logo } from "./ui";
 import { type Section, useShell } from "@/lib/shell";
 
-/** The app's top bar: logo, sections, the section's own buttons, settings and the user. Coming back to a section leads to where it was left. */
-export function TopBar({ section, visited, actionsRef }: { section: Section; visited: Partial<Record<Section, string>>; actionsRef: (el: HTMLElement | null) => void }) {
+/** The app's top bar: logo, shortcuts to the sections, settings and the user. Coming back to a section leads to where it was left. */
+export function TopBar({ section, visited }: { section: Section; visited: Partial<Record<Section, string>> }) {
   const { handle, setNavOpen, onDashboard } = useShell();
   const back = (to: Section, start: string) => (section === to ? start : (visited[to] ?? start));
   const tab = (active: boolean) => `inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium ${active ? "bg-stone-100 text-stone-900" : "text-stone-500 hover:bg-stone-50 hover:text-stone-900"}`;
   return (
     <>
     <header className="relative z-20 flex h-14 shrink-0 items-center gap-2 border-b border-stone-200 bg-white px-3 sm:gap-3 sm:px-4">
-      {section !== "settings" && (
-        <button className="btn-icon md:hidden" onClick={() => setNavOpen(true)} aria-label="Open navigation">
-          <MenuIcon className="h-5 w-5" />
-        </button>
-      )}
+      <button className="btn-icon md:hidden" onClick={() => setNavOpen(true)} aria-label="Open navigation">
+        <MenuIcon className="h-5 w-5" />
+      </button>
       <Link href="/dashboard" className="shrink-0 rounded-lg" aria-label="Home">
         <span className="sm:hidden">
           <Logo withName={false} />
@@ -38,7 +36,6 @@ export function TopBar({ section, visited, actionsRef }: { section: Section; vis
           <ChatIcon /> <span className="hidden sm:inline">Chat</span>
         </Link>
       </nav>
-      <div ref={actionsRef} className="contents" />
       <AlertsBell />
       <Link href="/settings" className="btn-ghost hidden lg:inline-flex" title="Notifications and connecting Claude">
         <PlugIcon /> Settings

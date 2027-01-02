@@ -19,13 +19,12 @@ import {
   EditIcon,
   EntryIcon,
   ExternalIcon,
-  EyeIcon,
   FilePlusIcon,
   FolderIcon,
   FolderPlusIcon,
   FolderUpIcon,
   HistoryIcon,
-  PageIcon,
+  LockIcon,
   PlayIcon,
   ShareIcon,
   TagIcon,
@@ -33,7 +32,10 @@ import {
   PlugIcon,
   UploadIcon,
 } from "./Icons";
-import { AccessBadge, OpenApp } from "./Sharing";
+import { NameInput } from "./NameInput";
+import { type Mode, NodeBar } from "./NodeBar";
+import { PdfView } from "./PdfView";
+import { AccessBadge, OpenApp, sharingText } from "./Sharing";
 import { FolderPicker } from "./Tree";
 import { Alert, Badge, EmptyState, Loading, Menu, relativeTime, Spinner } from "./ui";
 
@@ -129,18 +131,7 @@ function useItemActions(path: string, info: Info, onChanged: () => void) {
         />
       )}
       {dialog === "move" && <MoveDialog path={path} onClose={close} />}
-      {dialog === "purpose" && (
-        <PromptDialog
-          title="Purpose"
-          submitLabel="Save"
-          fields={[{ name: "purpose", label: "One line saying what this is for", initial: info.node.purpose }]}
-          onClose={close}
-          onSubmit={async (v) => {
-            await api.send("POST", "/fs/purpose", { path, purpose: v.purpose });
-            onChanged();
-          }}
-        />
-      )}
+      {dialog === "purpose" && <PurposeDialog info={info} onChanged={onChanged} onClose={close} />}
     </>
   );
   return { items, dialogs };
@@ -171,8 +162,111 @@ function MoveDialog({ path, onClose }: { path: string; onClose: () => void }) {
   );
 }
 
+const KINDS: Record<string, string> = { pdf: "PDF", image: "Image", sqlite: "SQLite database" };
+const kindOf = ({ node, app }: Info) =>
+  app ? "App" : node.kind === "folder" ? "Folder" : node.mimeType === "text/html" ? "Page (HTML)" : node.mimeType === "text/markdown" ? "Markdown" : (KINDS[node.fileKind ?? ""] ?? "Text");
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex gap-4 py-2.5">
+      <dt className="w-24 shrink-0 text-[13px] text-stone-500 sm:w-32">{label}</dt>
+      <dd className="min-w-0 flex-1 text-sm break-words text-stone-900">{children}</dd>
+    </div>
+  );
+}
+
+/** What is known about a file or folder. */
+function InfoView({ info, bytes, buttons, onChanged, children }: { info: Info; bytes?: number; buttons?: ReactNode; onChanged: () => void; children?: ReactNode }) {
+  const files = useFiles();
+  const [naming, setNaming] = useState(false);
+  const [describing, setDescribing] = useState(false);
+  const n = info.node;
+  const movable = canMove({ path: n.path, access: info.canWrite ? info.access : "read", locked: n.locked });
+  return (
+    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-8 sm:py-8">
+      <div className="flex items-center gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-stone-100 [&_svg]:h-5.5 [&_svg]:w-5.5">
+          <EntryIcon entry={{ name: n.name, kind: n.kind, fileKind: n.fileKind, app: info.app }} />
+        </span>
+        <div className="min-w-0 flex-1">
+          {naming ? (
+            <NameInput
+              name={n.name}
+              isFile={n.kind === "file"}
+              className="text-xl font-semibold tracking-tight"
+              onDone={(name) => {
+                setNaming(false);
+                if (name) void files.move(n.path, joinTo(parentOf(n.path), name));
+              }}
+            />
+          ) : (
+            <h2 className="truncate text-xl font-semibold tracking-tight" onDoubleClick={movable ? () => setNaming(true) : undefined} title={movable ? "Double-click to rename" : undefined}>
+              {n.name}
+            </h2>
+          )}
+          <p className="text-[13px] text-stone-500">{kindOf(info)}</p>
+        </div>
+      </div>
+      {buttons && <div className="mt-5 flex flex-wrap gap-2">{buttons}</div>}
+      <dl className="mt-5 divide-y divide-stone-100 border-y border-stone-100">
+        <Fact label="Purpose">
+          {n.purpose || <span className="text-stone-400">Not written yet</span>}
+          {info.canWrite && (
+            <button className="ml-2 cursor-pointer text-[13px] text-indigo-700 hover:underline" onClick={() => setDescribing(true)}>
+              Edit
+            </button>
+          )}
+        </Fact>
+        <Fact label="Path">
+          <span className="font-mono text-[13px] break-all">{n.path}</span>
+        </Fact>
+        {bytes !== undefined && <Fact label="Size">{formatBytes(bytes)}</Fact>}
+        {n.updatedAt && (
+          <Fact label="Modified">
+            <span title={relativeTime(n.updatedAt)}>{new Date(n.updatedAt).toLocaleString()}</span>
+          </Fact>
+        )}
+        <Fact label="Owner">@{info.owner.replace(/^@/, "")}</Fact>
+        <Fact label="Access">
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <AccessBadge access={info.access} sharing={info.sharing} sentence />
+            {n.locked && (
+              <Badge tone="amber">
+                <LockIcon className="h-3 w-3" /> locked
+              </Badge>
+            )}
+            {info.sharing && <span className="text-[13px] text-stone-500">{sharingText(info.sharing)}</span>}
+          </span>
+        </Fact>
+        {info.schema && (
+          <Fact label="Schema">
+            <span className="font-mono text-[13px]">{info.schema}</span>
+          </Fact>
+        )}
+      </dl>
+      {children}
+      {describing && <PurposeDialog info={info} onChanged={onChanged} onClose={() => setDescribing(false)} />}
+    </div>
+  );
+}
+
+function PurposeDialog({ info, onChanged, onClose }: { info: Info; onChanged: () => void; onClose: () => void }) {
+  return (
+    <PromptDialog
+      title="Purpose"
+      submitLabel="Save"
+      fields={[{ name: "purpose", label: "One line saying what this is for", initial: info.node.purpose }]}
+      onClose={onClose}
+      onSubmit={async (v) => {
+        await api.send("POST", "/fs/purpose", { path: info.node.path, purpose: v.purpose });
+        onChanged();
+      }}
+    />
+  );
+}
+
 /** A folder. `entries` is null when they could not be listed (`loadError` says why). */
-export function FolderView({ path, info, entries, loadError, onChanged }: { path: string; info: Info; entries: ListEntry[] | null; loadError: string | null; onChanged: () => void }) {
+export function FolderView({ path, info, mode, entries, loadError, onChanged }: { path: string; info: Info; mode: Mode; entries: ListEntry[] | null; loadError: string | null; onChanged: () => void }) {
   const router = useRouter();
   const files = useFiles();
   const dragSource = useDragSource();
@@ -191,44 +285,67 @@ export function FolderView({ path, info, entries, loadError, onChanged }: { path
   const isRoot = path === "/";
   const isOwner = info.access === "owner";
   const here = dropTarget("list", path, canWrite);
+  const share = isOwner && !isRoot && { label: "Share", icon: <ShareIcon />, onClick: () => setDialog("share") };
+  const trash = isOwner && { label: "Show deleted items", icon: <HistoryIcon />, onClick: () => setDialog("trash") };
   return (
-    <div className="relative flex min-h-full flex-1 flex-col" {...here.props}>
+    <>
+    <NodeBar
+      path={path}
+      mode={mode}
+      icon={<EntryIcon entry={{ name: info.node.name, kind: "folder", fileKind: null, app: info.app }} />}
+      title={isRoot ? "All roots" : undefined}
+      menu={<Menu items={[...(share ? [share] : []), ...actions.items, ...(trash ? [trash] : [])]} />}
+    />
+    {mode === "info" && !isRoot ? (
+      <InfoView
+        info={info}
+        onChanged={onChanged}
+        buttons={
+          isOwner && (
+            <>
+              <button className="btn" onClick={() => setDialog("share")}>
+                <ShareIcon /> Share
+              </button>
+              <button className="btn" onClick={() => setDialog("trash")}>
+                <HistoryIcon /> Deleted items
+              </button>
+            </>
+          )
+        }
+      >
+        {entries && (
+          <p className="mt-4 text-[13px] text-stone-500">
+            {entries.length} {entries.length === 1 ? "item" : "items"} in the folder
+          </p>
+        )}
+      </InfoView>
+    ) : (
+    <div className="relative flex flex-1 flex-col px-4 py-4 sm:px-6" {...here.props}>
       {here.over && (
-        <div className="pointer-events-none absolute -inset-2 z-10 flex items-center justify-center rounded-xl border-2 border-dashed border-indigo-400 bg-indigo-50/80">
+        <div className="pointer-events-none absolute inset-2 z-10 flex items-center justify-center rounded-xl border-2 border-dashed border-indigo-400 bg-indigo-50/80">
           <div className="flex items-center gap-2 text-sm font-medium text-indigo-700">
             {here.moving ? <ArrowRightIcon /> : <UploadIcon />} Drop to {here.moving ? "move" : "upload"} to {path}
           </div>
         </div>
       )}
       {info.app && <AppPanel info={info} />}
-      {(canWrite || isOwner) && (
+      {info.node.purpose && <p className="mb-4 max-w-3xl text-sm text-stone-500">{info.node.purpose}</p>}
+      {canWrite && (
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          {canWrite && (
-            <>
-              <button className="btn-primary" onClick={() => fileInput.current?.click()} title="Upload PDFs, images or text files (or drop them here)">
-                <UploadIcon /> Upload
-              </button>
-              <button className="btn" onClick={() => folderInput.current?.click()} title="Upload a folder with everything in it (or drop it here)">
-                <FolderUpIcon /> <L>Upload folder</L>
-              </button>
-              <button className="btn" onClick={() => setDialog("folder")} title="New folder">
-                <FolderPlusIcon /> <L>New folder</L>
-              </button>
-              <button className="btn" onClick={() => setDialog("file")} title="New file">
-                <FilePlusIcon /> <L>New file</L>
-              </button>
-              <input ref={fileInput} type="file" multiple hidden accept={UPLOAD_ACCEPT} onChange={picked} />
-              <input ref={folderInput} type="file" webkitdirectory="" multiple hidden onChange={picked} />
-            </>
-          )}
-          <div className="ml-auto flex items-center gap-2">
-            {isOwner && !isRoot && (
-              <button className="btn" onClick={() => setDialog("share")} title="Share">
-                <ShareIcon /> <L>Share</L>
-              </button>
-            )}
-            <Menu items={[...actions.items, ...(isOwner ? [{ label: "Show deleted items", icon: <HistoryIcon />, onClick: () => setDialog("trash") }] : [])]} />
-          </div>
+          <button className="btn-primary" onClick={() => fileInput.current?.click()} title="Upload PDFs, images or text files (or drop them here)">
+            <UploadIcon /> Upload
+          </button>
+          <button className="btn" onClick={() => folderInput.current?.click()} title="Upload a folder with everything in it (or drop it here)">
+            <FolderUpIcon /> <L>Upload folder</L>
+          </button>
+          <button className="btn" onClick={() => setDialog("folder")} title="New folder">
+            <FolderPlusIcon /> <L>New folder</L>
+          </button>
+          <button className="btn" onClick={() => setDialog("file")} title="New file">
+            <FilePlusIcon /> <L>New file</L>
+          </button>
+          <input ref={fileInput} type="file" multiple hidden accept={UPLOAD_ACCEPT} onChange={picked} />
+          <input ref={folderInput} type="file" webkitdirectory="" multiple hidden onChange={picked} />
         </div>
       )}
       {loadError && <Alert className="mb-3">{loadError}</Alert>}
@@ -319,6 +436,8 @@ export function FolderView({ path, info, entries, loadError, onChanged }: { path
           </table>
         </div>
       )}
+    </div>
+    )}
       {dialog === "folder" && (
         <PromptDialog
           title="New folder"
@@ -354,7 +473,7 @@ export function FolderView({ path, info, entries, loadError, onChanged }: { path
       {dialog === "share" && <ShareDialog path={path} onClose={() => (setDialog(null), onChanged())} />}
       {dialog === "trash" && <TrashDialog path={path} onClose={() => setDialog(null)} onRestored={onChanged} />}
       {actions.dialogs}
-    </div>
+    </>
   );
 }
 
@@ -405,25 +524,16 @@ function TrashDialog({ path, onClose, onRestored }: { path: string; onClose: () 
   );
 }
 
-function PageFrame({ url }: { url: string }) {
+function PageFrame({ url, name }: { url: string; name: string }) {
   return (
-    <div className="card flex h-full min-h-[70vh] flex-1 flex-col overflow-hidden">
-      <div className="flex items-center gap-2 border-b border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-500">
-        <PageIcon className="h-3.5 w-3.5 text-emerald-600" />
-        <span className="truncate">Served from its own origin</span>
-        <a className="btn-ghost ml-auto h-6 px-2 text-xs" href={url} target="_blank" rel="noreferrer">
-          <ExternalIcon className="h-3.5 w-3.5" /> Open in new tab
-        </a>
-      </div>
-      <iframe
-        key={url}
-        src={url}
-        className="min-h-[65vh] w-full flex-1 bg-white"
-        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads allow-pointer-lock"
-        allow="fullscreen; clipboard-write"
-        referrerPolicy="no-referrer"
-      />
-    </div>
+    <iframe
+      src={url}
+      title={name}
+      className="min-h-0 w-full flex-1 bg-white"
+      sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads allow-pointer-lock"
+      allow="fullscreen; clipboard-write"
+      referrerPolicy="no-referrer"
+    />
   );
 }
 
@@ -495,51 +605,68 @@ function SqliteView({ path, summary }: { path: string; summary: string | null })
   );
 }
 
-function HistoryDialog({ path, onPick, onClose }: { path: string; onPick: (v: number) => void; onClose: () => void }) {
+/** The versions of a file; picking one shows it. */
+function History({ path, shown, onPick }: { path: string; shown: number; onPick: (v: number) => void }) {
   const [versions, setVersions] = useState<{ version: number; createdAt: string; via: string; createdBy: string | null; bytes: number; purpose: string; current: boolean }[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
   useEffect(() => {
-    api.get<{ versions: NonNullable<typeof versions> }>("/fs/history", { path }).then((r) => setVersions(r.versions));
+    api
+      .get<{ versions: NonNullable<typeof versions> }>("/fs/history", { path })
+      .then((r) => setVersions(r.versions))
+      .catch((err) => setError(errorText(err)));
   }, [path]);
+  const few = all ? versions : versions?.slice(0, 8);
   return (
-    <Modal title="Version history" subtitle="Pick a version to view it." onClose={onClose}>
-      {!versions ? (
-        <Loading className="py-8" />
-      ) : (
-        <ul className="max-h-96 divide-y divide-stone-100 overflow-auto rounded-lg border border-stone-200 text-sm">
-          {versions.map((v) => (
+    <section className="mt-8">
+      <h3 className="label mb-2">Versions</h3>
+      {error && <Alert>{error}</Alert>}
+      {!few && !error && <Loading className="appear-late py-6" />}
+      {few && (
+        <ul className="divide-y divide-stone-100 overflow-hidden rounded-lg border border-stone-200 text-sm">
+          {few.map((v) => (
             <li key={v.version}>
-              <button className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-stone-50" onClick={() => (onPick(v.version), onClose())}>
-                <span className="w-10 shrink-0 font-mono text-xs font-semibold text-stone-700">v{v.version}</span>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate">{v.purpose || <span className="text-stone-400">no purpose</span>}</div>
-                  <div className="text-xs text-stone-500">
+              <button className={`flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left hover:bg-stone-50 ${v.version === shown ? "bg-stone-50" : ""}`} onClick={() => onPick(v.version)} title="Show this version">
+                <span className="w-9 shrink-0 font-mono text-xs font-semibold text-stone-700">v{v.version}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{v.purpose || <span className="text-stone-400">no purpose</span>}</span>
+                  <span className="block text-xs text-stone-500">
                     {new Date(v.createdAt).toLocaleString()} · {v.via}
                     {v.createdBy ? ` · @${v.createdBy}` : ""} · {formatBytes(v.bytes)}
-                  </div>
-                </div>
+                  </span>
+                </span>
                 {v.current && <Badge tone="green">current</Badge>}
               </button>
             </li>
           ))}
         </ul>
       )}
-    </Modal>
+      {versions && versions.length > 8 && !all && (
+        <button className="btn-ghost mt-2" onClick={() => setAll(true)}>
+          Show all {versions.length}
+        </button>
+      )}
+    </section>
   );
 }
 
 interface FileViewProps {
   path: string;
   info: Info;
+  mode: Mode;
   /** The content of the current version; null when it could not be read (`loadError` says why). */
   current: ReadResult | null;
   /** Where an HTML file is served as a page. */
   pageUrl: string | null;
+  /** Changes when the files beside an HTML page have, so that it is loaded again. */
+  parts: number;
   loadError: string | null;
   onChanged: () => void;
   startEditing: boolean;
 }
 
-export function FileView({ path, info, current, pageUrl, loadError, onChanged, startEditing }: FileViewProps) {
+export function FileView({ path, info, mode, current, pageUrl, parts, loadError, onChanged, startEditing }: FileViewProps) {
+  const router = useRouter();
   const files = useFiles();
   const actions = useItemActions(path, info, onChanged);
   const [version, setVersion] = useState<number | undefined>(undefined);
@@ -548,8 +675,8 @@ export function FileView({ path, info, current, pageUrl, loadError, onChanged, s
   const [editing, setEditing] = useState(startEditing && !!current && info.node.fileKind === "text");
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState(current?.text ?? "");
-  const [dialog, setDialog] = useState<"share" | "history" | null>(null);
-  const [mode, setMode] = useState<"rendered" | "source">("rendered");
+  const [dialog, setDialog] = useState<"share" | null>(null);
+  const [source, setSource] = useState(false);
   const node = info.node;
   const isHtml = node.mimeType === "text/html";
   const isMd = node.mimeType === "text/markdown";
@@ -594,70 +721,89 @@ export function FileView({ path, info, current, pageUrl, loadError, onChanged, s
   }
 
   const old = version !== undefined && version !== node.version;
+  const link = (href: string) => window.open(href, "_blank", "noopener");
+  const menu = [
+    ...(pageUrl || node.fileKind === "pdf" || node.fileKind === "image" ? [{ label: "Open in new tab", icon: <ExternalIcon />, onClick: () => link(pageUrl ?? rawUrl(path, version)) }] : []),
+    { label: "Download", icon: <DownloadIcon />, onClick: () => window.location.assign(rawUrl(path, version, true)) },
+    ...(info.access === "owner" ? [{ label: "Share", icon: <ShareIcon />, onClick: () => setDialog("share") }] : []),
+    ...actions.items,
+  ];
+  /** These fill the panel; the rest is read with air around it. */
+  const fills = !editing && (node.fileKind === "pdf" || node.fileKind === "image" || (isHtml && !source && !old));
   return (
-    <div className="flex flex-1 flex-col">
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        {editing ? (
-          <>
-            <button className="btn-primary" onClick={save} disabled={saving} title="Save (⌘S)">
-              {saving && <Spinner className="h-3.5 w-3.5" />} Save
-            </button>
-            <button className="btn" onClick={() => setEditing(false)} disabled={saving}>
-              Cancel
-            </button>
-            <span className="hidden text-xs text-stone-400 sm:inline">
-              <kbd className="kbd">⌘S</kbd> to save
-            </span>
-          </>
-        ) : (
-          <>
-            {info.canWrite && node.fileKind === "text" && !old && (
-              <button className="btn-primary" onClick={() => (setDraft(data?.text ?? ""), setEditing(true))}>
-                <EditIcon /> Edit
+    <>
+      <NodeBar path={path} mode={mode} icon={<EntryIcon entry={{ name: node.name, kind: "file", fileKind: node.fileKind, app: null }} />} menu={<Menu items={menu} />} chat={!!pageUrl && info.canWrite && mode === "view"}>
+        {mode === "view" &&
+          (editing ? (
+            <>
+              <button className="btn" onClick={() => setEditing(false)} disabled={saving}>
+                Cancel
               </button>
-            )}
-            {(isHtml || isMd) && (
-              <div className="inline-flex rounded-md border border-stone-200 bg-stone-100 p-0.5" role="group" aria-label="View">
-                {(["rendered", "source"] as const).map((m) => (
-                  <button
-                    key={m}
-                    className={`inline-flex h-7 items-center gap-1.5 rounded px-2.5 text-[13px] font-medium ${mode === m ? "bg-white text-stone-900 shadow-xs" : "text-stone-500 hover:text-stone-900"}`}
-                    onClick={() => setMode(m)}
-                    aria-pressed={mode === m}
-                  >
-                    {m === "rendered" ? <EyeIcon className="h-3.5 w-3.5" /> : <CodeIcon className="h-3.5 w-3.5" />}
-                    {m === "rendered" ? (isHtml ? "Page" : "Rendered") : "Source"}
-                  </button>
-                ))}
-              </div>
-            )}
-          </>
-        )}
-        <div className="ml-auto flex items-center gap-2">
-          <button className="btn" onClick={() => setDialog("history")} title="Version history">
-            <HistoryIcon /> <L>History</L>
-          </button>
-          <a className="btn" href={rawUrl(path, version, true)} title="Download">
-            <DownloadIcon /> <L>Download</L>
-          </a>
-          {info.access === "owner" && (
-            <button className="btn" onClick={() => setDialog("share")} title="Share">
-              <ShareIcon /> <L>Share</L>
-            </button>
-          )}
-          <Menu items={actions.items} />
-        </div>
-      </div>
-      {old && (
-        <Alert tone="warning" className="mb-3">
+              <button className="btn-primary" onClick={save} disabled={saving} title="Save (⌘S)">
+                {saving && <Spinner className="h-3.5 w-3.5" />} Save
+              </button>
+            </>
+          ) : (
+            <>
+              {(isHtml || isMd) && !old && (
+                <button
+                  className={`btn-icon ${source ? "bg-stone-100 text-stone-900" : ""}`}
+                  onClick={() => setSource(!source)}
+                  aria-pressed={source}
+                  aria-label="Source"
+                  title={source ? "Hide the source" : "Show the source"}
+                >
+                  <CodeIcon />
+                </button>
+              )}
+              {info.canWrite && node.fileKind === "text" && !old && (
+                <button className="btn-ghost px-2" onClick={() => (setDraft(data?.text ?? ""), setEditing(true))} title="Edit">
+                  <EditIcon /> <L>Edit</L>
+                </button>
+              )}
+            </>
+          ))}
+      </NodeBar>
+      {mode === "view" && old && (
+        <Alert tone="warning" className="m-3">
           Viewing v{version}. The current version is v{node.version}.{" "}
-          <button className="font-medium underline" onClick={() => pick(undefined)}>
+          <button className="cursor-pointer font-medium underline" onClick={() => pick(undefined)}>
             Back to current
           </button>
         </Alert>
       )}
-      {error && <Alert className="mb-3">{error}</Alert>}
-      <div className="flex min-h-0 flex-1 flex-col">
+      {error && <Alert className="m-3">{error}</Alert>}
+      {mode === "info" ? (
+        <InfoView
+          info={info}
+          bytes={current?.bytes}
+          onChanged={onChanged}
+          buttons={
+            <>
+              {info.access === "owner" && (
+                <button className="btn" onClick={() => setDialog("share")}>
+                  <ShareIcon /> Share
+                </button>
+              )}
+              <a className="btn" href={rawUrl(path, version, true)}>
+                <DownloadIcon /> Download
+              </a>
+            </>
+          }
+        >
+          <History
+            path={path}
+            shown={version ?? node.version}
+            onPick={(v) => {
+              void pick(v);
+              router.replace(fileHref(path));
+            }}
+          />
+          {current && node.fileKind === "image" && <TextBlock title="Description (generated)" text={current.text} />}
+          {current && node.fileKind === "pdf" && <TextBlock title="Extracted text" text={current.text} />}
+        </InfoView>
+      ) : (
+      <div className={`flex flex-1 flex-col ${fills ? "" : "mx-auto w-full max-w-5xl px-4 py-4 sm:px-6"}`}>
         {!data ? null : editing ? (
           <textarea
             className="card min-h-[60vh] w-full flex-1 resize-y p-4 font-mono text-[13px] leading-6 outline-none focus:border-indigo-400 focus:ring-3 focus:ring-indigo-100"
@@ -674,27 +820,19 @@ export function FileView({ path, info, current, pageUrl, loadError, onChanged, s
             aria-label="File content"
           />
         ) : node.fileKind === "image" ? (
-          <div className="flex flex-col gap-4">
-            <div className="card flex justify-center bg-[repeating-conic-gradient(#f5f5f4_0_25%,#fff_0_50%)] bg-[length:16px_16px] p-4">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={rawUrl(path, version)} alt={node.name} className="max-h-[70vh] max-w-full rounded object-contain" />
-            </div>
-            <TextBlock title="Description (generated)" text={data.text} />
+          <div className="relative flex-1 bg-stone-100">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={rawUrl(path, version)} alt={data.text ?? node.name} className="absolute inset-0 h-full w-full object-scale-down p-4 sm:p-6" />
           </div>
         ) : node.fileKind === "pdf" ? (
-          <div className="flex flex-col gap-4">
-            <object data={rawUrl(path, version)} type="application/pdf" className="card h-[75vh] w-full overflow-hidden">
-              <a href={rawUrl(path, version)}>Open PDF</a>
-            </object>
-            <TextBlock title="Extracted text" text={data.text} />
-          </div>
+          <PdfView url={rawUrl(path, version)} name={node.name} />
         ) : node.fileKind === "sqlite" ? (
           <SqliteView path={path} summary={data.text} />
-        ) : isHtml && mode === "rendered" && !old ? (
-          pageUrl && <PageFrame url={pageUrl} />
-        ) : isMd && mode === "rendered" ? (
-          <article className="card px-5 py-6 sm:px-10 sm:py-8">
-            <div className="prose-cw max-w-3xl">
+        ) : isHtml && !source && !old ? (
+          pageUrl && <PageFrame key={`${pageUrl}:${parts}`} url={pageUrl} name={node.name} />
+        ) : isMd && !source ? (
+          <article className="mx-auto w-full max-w-3xl py-4 sm:py-6">
+            <div className="prose-cw">
               <ReactMarkdown remarkPlugins={[remarkGfm]}>{data.text ?? ""}</ReactMarkdown>
             </div>
           </article>
@@ -711,16 +849,16 @@ export function FileView({ path, info, current, pageUrl, loadError, onChanged, s
           </div>
         )}
       </div>
+      )}
       {dialog === "share" && <ShareDialog path={path} onClose={() => (setDialog(null), onChanged())} />}
-      {dialog === "history" && <HistoryDialog path={path} onPick={pick} onClose={() => setDialog(null)} />}
       {actions.dialogs}
-    </div>
+    </>
   );
 }
 
 function TextBlock({ title, text }: { title: string; text: string | null }) {
   return (
-    <div>
+    <div className="mt-8">
       <div className="label mb-1.5">{title}</div>
       {text !== null ? (
         <pre className="card max-h-80 overflow-auto p-4 text-[13px] leading-6 whitespace-pre-wrap text-stone-700">{text}</pre>

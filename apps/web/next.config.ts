@@ -1,4 +1,18 @@
+import { cpSync, existsSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import type { NextConfig } from "next";
+
+// What the PDF reader loads while it runs (components/PdfView.tsx), from our own origin and under the version's own address.
+const pdfjs = join(process.cwd(), "node_modules/pdfjs-dist");
+if (existsSync(pdfjs)) {
+  const { version } = JSON.parse(readFileSync(join(pdfjs, "package.json"), "utf8")) as { version: string };
+  const to = join(process.cwd(), "public/pdfjs", version);
+  if (!existsSync(to) && process.env.NEXT_PHASE !== "phase-production-server") {
+    rmSync(join(process.cwd(), "public/pdfjs"), { recursive: true, force: true });
+    for (const dir of ["cmaps", "standard_fonts", "wasm", "iccs"]) cpSync(join(pdfjs, dir), join(to, dir), { recursive: true });
+    cpSync(join(pdfjs, "build/pdf.worker.min.mjs"), join(to, "pdf.worker.min.mjs"));
+  }
+}
 
 const SERVER = process.env.SERVER_INTERNAL_URL ?? "http://127.0.0.1:4100";
 const PAGES = process.env.PAGES_DOMAIN ?? "pages.localhost:4100";

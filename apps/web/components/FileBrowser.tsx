@@ -1,116 +1,17 @@
 "use client";
-// The file browser. The layout of (main) keeps it mounted: the tree stays put, and the open item stays visible until the next one
-// has loaded.
-import Link from "next/link";
+// The file or folder that is open, in the middle panel. The layout of (main) keeps it mounted: the open item stays visible until the
+// next one has loaded.
 import { useSearchParams } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { errorText } from "@/components/Dialogs";
-import { FilesNav } from "@/components/FilesNav";
-import { EntryIcon, LockIcon } from "@/components/Icons";
-import { NameInput } from "@/components/NameInput";
-import { AccessBadge } from "@/components/Sharing";
-import { Alert, Badge, Skeleton, Spinner } from "@/components/ui";
+import { NodeBar } from "@/components/NodeBar";
+import { Alert, Skeleton, Spinner } from "@/components/ui";
 import { FileView, FolderView } from "@/components/Views";
 import { api, type Info, type ListEntry, type ReadResult } from "@/lib/api";
+import { changesIn } from "@/lib/chats";
 import { useFiles } from "@/lib/files";
-import { canMove, isUnder, joinTo, parentOf } from "@/lib/paths";
-import { useShell } from "@/lib/shell";
-
-function Breadcrumbs({ path }: { path: string }) {
-  const parts = path.split("/").filter(Boolean);
-  if (!parts.length) return null;
-  return (
-    <nav className="flex min-w-0 flex-wrap items-center gap-x-1 text-[13px] text-stone-500" aria-label="Breadcrumbs">
-      <Link href="/f" className="rounded px-1 hover:bg-stone-100 hover:text-stone-900">
-        /
-      </Link>
-      {parts.slice(0, -1).map((p, i) => (
-        <span key={i} className="flex min-w-0 items-center gap-x-1">
-          {i > 0 && <span className="text-stone-300">/</span>}
-          <Link
-            href={`/f/${parts
-              .slice(0, i + 1)
-              .map(encodeURIComponent)
-              .join("/")}`}
-            className="truncate rounded px-1 hover:bg-stone-100 hover:text-stone-900"
-          >
-            {p}
-          </Link>
-        </span>
-      ))}
-    </nav>
-  );
-}
-
-function Header({ info, error, path }: { info: Info | null; error: string | null; path: string }) {
-  const files = useFiles();
-  const [naming, setNaming] = useState(false);
-  useEffect(() => setNaming(false), [path]);
-  if (error)
-    return (
-      <div className="mb-5">
-        <Breadcrumbs path={path} />
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{path.split("/").pop() || "/"}</h1>
-        <Alert className="mt-4">{error}</Alert>
-      </div>
-    );
-  if (!info)
-    return (
-      <div className="appear-late mb-5">
-        <Skeleton className="h-4 w-40" />
-        <Skeleton className="mt-3 h-7 w-64" />
-        <Skeleton className="mt-2 h-4 w-96 max-w-full" />
-      </div>
-    );
-  const n = info.node;
-  const isRoot = n.path === "/";
-  const movable = canMove({ path: n.path, access: info.canWrite ? info.access : "read", locked: n.locked });
-  return (
-    <div className="mb-5">
-      <Breadcrumbs path={path} />
-      <div className="mt-1 flex items-center gap-2.5">
-        {!isRoot && (
-          <span className="[&>svg]:h-6 [&>svg]:w-6 [&>span>svg]:h-6 [&>span>svg]:w-6">
-            <EntryIcon entry={{ name: n.name, kind: n.kind, fileKind: n.fileKind, app: info.app }} />
-          </span>
-        )}
-        {naming ? (
-          <NameInput
-            name={n.name}
-            isFile={n.kind === "file"}
-            className="text-2xl font-semibold tracking-tight"
-            onDone={(name) => {
-              setNaming(false);
-              if (name) void files.move(n.path, joinTo(parentOf(n.path), name));
-            }}
-          />
-        ) : (
-          <h1 className="min-w-0 truncate text-2xl font-semibold tracking-tight" onDoubleClick={movable ? () => setNaming(true) : undefined} title={movable ? "Double-click to rename" : undefined}>
-            {isRoot ? "All roots" : n.name}
-          </h1>
-        )}
-      </div>
-      {n.purpose && <p className="mt-1 max-w-3xl text-[15px] text-stone-600">{n.purpose}</p>}
-      {!isRoot && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          {n.kind === "file" && (
-            <Badge>
-              {n.fileKind} · v{n.version}
-            </Badge>
-          )}
-          <Badge>owner @{info.owner.replace(/^@/, "")}</Badge>
-          <AccessBadge access={info.access} sharing={info.sharing} sentence />
-          {n.locked && (
-            <Badge tone="amber">
-              <LockIcon className="h-3 w-3" /> locked
-            </Badge>
-          )}
-          {info.schema && <Badge className="font-mono">schema {info.schema}</Badge>}
-        </div>
-      )}
-    </div>
-  );
-}
+import { isUnder, parentOf } from "@/lib/paths";
+import { pathOf, usePageBeside } from "@/lib/shell";
 
 const ALL_ROOTS: Info = {
   node: {
@@ -193,11 +94,15 @@ function NoticeBar() {
   );
 }
 
-export function FileBrowser({ active, pathname }: { active: boolean; pathname: string }) {
-  const { navOpen, setNavOpen } = useShell();
+/** `address`: the path of the page, with ?view=info when what is known about the item is shown and not the item itself. */
+export function FileBrowser({ active, address }: { active: boolean; address: string }) {
   const { revision, refresh, editing, moved } = useFiles();
   const search = useSearchParams();
-  const path = "/" + pathname.split("/").slice(2).filter(Boolean).map(decodeURIComponent).join("/");
+  const [pathname, query] = address.split("?");
+  const path = pathOf(pathname!);
+  const mode = query ? "info" : "view";
+  // Counts the changes to what an HTML page is made of, for which its frame is loaded again.
+  const [parts, setParts] = useState(0);
   // `load` counts the contents shown, so that a file that has changed starts afresh.
   const [item, setItem] = useState<(Item & { load: number }) | null>(null);
   const main = useRef<HTMLElement>(null);
@@ -226,35 +131,58 @@ export function FileBrowser({ active, pathname }: { active: boolean; pathname: s
   }, [item?.path]);
 
   const waiting = item !== null && item.path !== path;
+  // The chat can be opened beside a page that it may change.
+  const page = active && mode === "view" && item?.pageUrl && item.info?.canWrite ? item.path : null;
+  usePageBeside(
+    useMemo(
+      () =>
+        page
+          ? {
+              key: page,
+              path: () => page,
+              onTurnEnd: (said) => {
+                const folder = `${parentOf(page)}/`.toLowerCase();
+                // The page itself is loaded again when its new version is.
+                if (changesIn(said).some((c) => c.path !== page.toLowerCase() && c.path.startsWith(folder))) setParts((n) => n + 1);
+              },
+            }
+          : null,
+      [page],
+    ),
+  );
   return (
     <>
-      <div className="relative flex min-h-0 flex-1">
-        <FilesNav open={active && navOpen} onClose={() => setNavOpen(false)} selected={path} />
-        <main ref={main} className="min-w-0 flex-1 overflow-auto" aria-busy={waiting}>
-          {/* The previous item fades only if the next one is slow. */}
-          <div className={`mx-auto flex min-h-full max-w-6xl flex-col px-4 py-5 sm:px-6 sm:py-6 lg:px-8 ${waiting ? "opacity-50 transition-opacity delay-300 duration-200" : ""}`}>
-            <Header info={item?.info ?? null} error={item && !item.info ? item.error : null} path={item?.path ?? path} />
-            {item?.info && (
-              <div className="flex min-h-0 flex-1 flex-col">
-                {item.info.node.kind === "folder" ? (
-                  <FolderView key={item.path} path={item.path} info={item.info} entries={item.entries} loadError={item.error} onChanged={refresh} />
-                ) : (
-                  <FileView
-                    key={`${item.load}:${item.path}`}
-                    path={item.path}
-                    info={item.info}
-                    current={item.data}
-                    pageUrl={item.pageUrl}
-                    loadError={item.error}
-                    onChanged={refresh}
-                    startEditing={active && search.get("edit") === "1"}
-                  />
-                )}
-              </div>
-            )}
-          </div>
-        </main>
-      </div>
+      <main ref={main} className="min-h-0 min-w-0 flex-1 overflow-auto bg-white" aria-busy={waiting}>
+        {/* The previous item fades only if the next one is slow. */}
+        <div className={`flex min-h-full flex-col ${waiting ? "opacity-50 transition-opacity delay-300 duration-200" : ""}`}>
+          {!item ? (
+            <div className="appear-late p-6">
+              <Skeleton className="h-5 w-64" />
+              <Skeleton className="mt-4 h-4 w-96 max-w-full" />
+            </div>
+          ) : !item.info ? (
+            <>
+              <NodeBar path={item.path} mode={mode} />
+              <Alert className="m-4">{item.error}</Alert>
+            </>
+          ) : item.info.node.kind === "folder" ? (
+            <FolderView key={item.path} path={item.path} info={item.info} mode={mode} entries={item.entries} loadError={item.error} onChanged={refresh} />
+          ) : (
+            <FileView
+              key={`${item.load}:${item.path}`}
+              path={item.path}
+              info={item.info}
+              mode={mode}
+              current={item.data}
+              pageUrl={item.pageUrl}
+              parts={parts}
+              loadError={item.error}
+              onChanged={refresh}
+              startEditing={active && search.get("edit") === "1"}
+            />
+          )}
+        </div>
+      </main>
       <NoticeBar />
     </>
   );

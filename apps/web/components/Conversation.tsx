@@ -284,7 +284,7 @@ export function Conversation({ me, catalog, reloadChats, chatId, onChatId, activ
         <div className="pointer-events-none absolute inset-2 z-10 flex items-center justify-center rounded-xl border-2 border-dashed border-indigo-400 bg-indigo-50/80 text-sm font-medium text-indigo-700">Drop to attach</div>
       )}
       {chat && !compact && (
-        <div className="flex h-11 shrink-0 items-center border-b border-stone-100 px-4 sm:px-6">
+        <div className="flex h-12 shrink-0 items-center border-b border-stone-200 px-4">
           <h1 className="truncate text-sm font-medium text-stone-700">{chat.title}</h1>
         </div>
       )}
