@@ -54,6 +54,15 @@ export interface Me {
   publicUrl: string;
 }
 
+/** Who else reaches something of yours (see packages/fs/src/sharing.ts). */
+export interface Sharing {
+  level: "public" | "shared";
+  own: boolean;
+  from: string;
+  everyone: boolean;
+  people: number;
+}
+
 export interface ListEntry {
   path: string;
   name: string;
@@ -64,6 +73,8 @@ export interface ListEntry {
   bytes?: number;
   access: "owner" | "write" | "read" | "use" | "none";
   locked?: boolean;
+  /** Yours, and reached by others too. */
+  sharing?: Sharing;
   updatedAt: string;
   app?: { status?: string; url?: string; error?: string };
   children?: ListEntry[];
@@ -91,6 +102,7 @@ export interface Info {
   app: { status?: string; url?: string; error?: string; version?: number; name?: string; builtAt?: string; api?: string[]; files?: { handler: string } | null } | null;
   owner: string;
   acl?: { principal: string; principalType: string; access: string }[];
+  sharing?: Sharing;
   links?: { id: string; token: string; access: string; url: string; createdAt: string }[];
 }
 

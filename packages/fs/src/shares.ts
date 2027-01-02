@@ -5,9 +5,10 @@ import type { Actor } from "./actor";
 import { FsError } from "./errors";
 import { accessLabel, type AccessLabel } from "./listing";
 import { normalizePath } from "./paths";
-import { findLive } from "./repo";
+import { findLive, loadAcl, resolvePath } from "./repo";
 import { schemaPathForRef } from "./schemas";
 import { type NodeInfo, requireAccess, toInfo } from "./service";
+import { loadLinked, type Sharing, sharingOf } from "./sharing";
 
 export type ShareTarget = { type: "user"; userId: string } | { type: "everyone" };
 
@@ -151,6 +152,8 @@ export interface InfoResult {
   /** Only for owners. principal is "everyone" or a user id. */
   acl?: { principal: string; principalType: "user" | "everyone"; access: Access }[];
   links?: ShareLinkInfo[];
+  /** Only for owners, and only when someone else reaches it, also through a folder around it. */
+  sharing?: Sharing;
 }
 
 export async function info(actor: Actor, path: string, db: Db = getDb()): Promise<InfoResult> {
@@ -174,6 +177,9 @@ export async function info(actor: Actor, path: string, db: Db = getDb()): Promis
     const rows = await db.select().from(aclEntries).where(eq(aclEntries.nodeId, node.id));
     out.acl = rows.map((r) => ({ principal: r.principalType === "everyone" ? "everyone" : r.userId!, principalType: r.principalType, access: r.access }));
     out.links = await listShareLinks(actor, p, db);
+    const chain = (await resolvePath(db, actor, p))?.chain ?? [];
+    const ids = chain.map((n) => n.id);
+    out.sharing = sharingOf(chain, await loadAcl(db, ids), await loadLinked(db, ids));
   }
   return out;
 }

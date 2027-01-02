@@ -36,6 +36,7 @@ const TEXT_MIME: Record<string, string> = {
   sh: "text/plain",
   log: "text/plain",
   glsl: "text/plain",
+  lua: "text/plain",
   vtt: "text/vtt",
   srt: "text/plain",
 };

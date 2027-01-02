@@ -3,6 +3,7 @@ export * from "./paths";
 export * from "./kinds";
 export * from "./actor";
 export * from "./access";
+export type { Sharing } from "./sharing";
 export * from "./events";
 export * from "./schemas";
 export * from "./service";
